@@ -24,8 +24,7 @@ details { border-top: 1px solid var(--line); padding: 16px 0; } summary { font-w
 <h1>Build LoopFollow with Xcode Cloud</h1>
 <p>Set up everything LoopFollow needs from your iPhone, then let Apple build it and send it to TestFlight. You don't need a Mac.</p>
 <div class="notice">
-<p><b>This is an early test, and only the <code>dev</code> branch works for now.</b> LoopFollow's released version doesn't have the build script yet. We have finished this once, and LoopFollow reached TestFlight.</p>
-<ul><li><b>New copy:</b> in step 2, turn off <b>Copy the main branch only</b>.</li><li><b>Copy you already have:</b> open its <b>dev</b> branch on GitHub and tap <b>Sync fork</b>.</li><li><b>Both:</b> choose <b>dev</b> in step 4 and again in step 5.</li></ul>
+<p><b>This is an early test.</b> We have finished this once, and LoopFollow reached TestFlight.</p>
 </div>
 <p><b>This works whether or not you have built LoopFollow before.</b> It adds only what your Apple account is missing. It doesn't cover LoopFollow_Second or LoopFollow_Third.</p>
 <p><b>If you already build LoopFollow with GitHub</b>, turn that build off when you finish here. In your fork, open <b>Actions</b>, choose the build, tap the <b>...</b> menu, and choose <b>Disable workflow</b>. If you build both ways, both could use the same build number, and TestFlight would refuse the second one.</p>
@@ -41,7 +40,7 @@ details { border-top: 1px solid var(--line); padding: 16px 0; } summary { font-w
 <section>
 <h2>2. Make your copy of LoopFollow</h2>
 <a class="button" href="https://github.com/loopandlearn/LoopFollow/fork">Copy LoopFollow on GitHub</a>
-<p style="margin-top:12px">Leave the name as <b>LoopFollow</b> and tap <b>Create fork</b>. To get the development version as well, first turn off <b>Copy the main branch only</b>.</p>
+<p style="margin-top:12px">Leave the name as <b>LoopFollow</b> and tap <b>Create fork</b>.</p>
 </section>
 <section>
 <h2>3. Add the shortcut</h2>
@@ -60,7 +59,7 @@ details { border-top: 1px solid var(--line); padding: 16px 0; } summary { font-w
 <li>Sign in, and stay on that page.</li>
 <li>Tap the menu button beside the address, then <b>Share</b>. On older iPhones, <b>Share</b> is at the bottom of the screen.</li>
 <li>Tap <b>View More</b> if you see it, scroll to the bottom, and tap <b>Set Up New LoopFollow</b>.</li>
-<li>Enter your GitHub username, then choose <b>main</b> (the released version) or <b>dev</b> (the development version).</li>
+<li>Enter your GitHub username, then choose <b>main</b>.</li>
 <li>iPhone asks whether the shortcut can connect to <b>api.github.com</b>, where it looks for your copy, and then to <b>apple.com</b>, where it opens the form. The warnings are the same for every shortcut like this. Tap <b>Allow</b> each time.</li>
 <li>Tap <b>Check</b>. This changes nothing. Then tap <b>Create what is missing</b>.</li>
 <li>Wait until it says your Apple account is ready.</li>
