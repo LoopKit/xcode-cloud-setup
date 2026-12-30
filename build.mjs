@@ -1,16 +1,17 @@
-// node build.mjs (on a Mac) puts each app's page and signed shortcut in docs/, which GitHub Pages serves. node build.mjs trio builds only that one.
+// Run npm install once. Then node build.mjs (on a Mac) puts each app's page and signed shortcut in docs/, which GitHub Pages serves. node build.mjs trio builds only that one.
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { apps, fill } from './apps.mjs';
+import { bookmark } from './bookmark.mjs';
 const here = p => new URL(p, import.meta.url), read = p => readFileSync(here(p), 'utf8');
 const wanted = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(apps);
 for (const key of wanted) {
   const app = apps[key]; if (!app) throw new Error('no app called ' + key);
   app.shortcut ||= `Set Up ${app.name} Builds`; app.shortcutLink = (app.shortcutFolder || '') + encodeURIComponent(app.shortcut + '.shortcut');
   const source = (app.identifiers ? fill(read('identifiers.js'), app) + '\n' : '') + fill(read('form.js'), app), out = 'docs/' + app.folder; mkdirSync(here(out), { recursive: true });
-  const mark = 'javascript:' + encodeURIComponent(source + ';void 0');
-  writeFileSync(here(out + 'index.html'), fill(read(app.page || 'page.html'), app).replace('BOOKMARK_TEXT', () => mark));
+  const mark = await bookmark(source);
+  writeFileSync(here(out + 'index.html'), fill(read(app.page || 'page.html'), app).replace('BOOKMARK_TEXT', () => mark.replaceAll('&', '&amp;').replaceAll('<', '&lt;')));
   writeFileSync(here(`bookmarklet-${key}.txt`), mark);
   if (app.shortcutFolder) { console.log('built', out, 'with the shortcut from', app.shortcutFolder); continue; }
   const name = `${app.shortcut}.shortcut`, raw = `${mkdtempSync(tmpdir() + '/xcode-cloud-shortcut-')}/${name}`; // its own folder: two builds at once must not mix

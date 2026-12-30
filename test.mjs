@@ -15,9 +15,9 @@ const developer = {
   'follow-identifiers': { mark: 'follow', name: 'LoopFollow', main: 'com.ABCDE12345.LoopFollow', group: 'group.com.ABCDE12345.LoopFollow', needs: 'the App Group', caps: { '': 'APP_GROUPS,PUSH_NOTIFICATIONS', '.LoopFollowLAExtension': 'APP_GROUPS', '.LoopFollowNotificationService': 'APP_GROUPS', '.watchkitapp': 'APP_GROUPS', '.watchkitapp.widgets': 'APP_GROUPS' } },
 };
 const source = key => readFileSync(new URL(`bookmarklet-${key}.txt`, import.meta.url), 'utf8');
-const bookmark = key => source(key).replace("'appstoreconnect.apple.com'", "'localhost'").replace(encodeURIComponent("'appstoreconnect.apple.com'"), encodeURIComponent("'localhost'"));
+const bookmark = key => source(key).replaceAll('appstoreconnect.apple.com', 'localhost');
 // The same bookmark as on Apple's developer site: that host becomes this one instead.
-const onDeveloperSite = key => readFileSync(new URL(`bookmarklet-${key}.txt`, import.meta.url), 'utf8').replaceAll(encodeURIComponent("'developer.apple.com'"), encodeURIComponent("'localhost'"));
+const onDeveloperSite = key => source(key).replace(/(["'`])developer\.apple\.com\1/g, '$1localhost$1');
 function page(mark, app) {
   const calls = []; let mode = 'ok', failOnce = null, product = null, group = false, appMade = false, flow = {}, tester = false, unlisted = 0, groups = null, counter = 58, mac = true, vision = true, refuse = false;
   const T = '/ci/api/teams/t1', reply = (s, b) => new Response(b === undefined ? '' : JSON.stringify(b), { status: s });
