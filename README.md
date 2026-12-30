@@ -6,6 +6,8 @@ Set up Xcode Cloud from an iPhone, without a Mac. The guides:
 - Loop, for the first time: https://loopkit.github.io/xcode-cloud-setup/new/
 - Trio, if you already build it with GitHub: https://loopkit.github.io/xcode-cloud-setup/trio/
 - LoopFollow, new or existing: https://loopkit.github.io/xcode-cloud-setup/loopfollow/
+- LoopFollow_Second: https://loopkit.github.io/xcode-cloud-setup/loopfollow-second/
+- LoopFollow_Third: https://loopkit.github.io/xcode-cloud-setup/loopfollow-third/
 
 **Trio works only from its `dev` branch for now.** The build script Xcode Cloud needs was added there in [nightscout/Trio#1914](https://github.com/nightscout/Trio/pull/1914) and isn't in `main` yet.
 
@@ -29,4 +31,6 @@ It uses calls that Xcode and the App Store Connect website make but Apple doesn'
 
 ## LoopFollow
 
-`docs/loopfollow/` (https://loopkit.github.io/xcode-cloud-setup/loopfollow/) sets up LoopFollow, for new and existing builders alike. It uses the first-time page and both scripts. It uses the build script added in [loopandlearn/LoopFollow#898](https://github.com/loopandlearn/LoopFollow/pull/898), which is in the 9.1.0 release. It doesn't cover LoopFollow_Second or LoopFollow_Third.
+`docs/loopfollow/` (https://loopkit.github.io/xcode-cloud-setup/loopfollow/) sets up LoopFollow, for new and existing builders alike. It uses the first-time page and both scripts. It uses the build script added in [loopandlearn/LoopFollow#898](https://github.com/loopandlearn/LoopFollow/pull/898), which is in the 9.1.0 release.
+
+`docs/loopfollow-second/` and `docs/loopfollow-third/` do the same for [LoopFollow_Second](https://github.com/loopandlearn/LoopFollow_Second) and [LoopFollow_Third](https://github.com/loopandlearn/LoopFollow_Third), each with its own shortcut. Those shortcuts always build `main`, and don't ask for a branch. Build them with `node build.mjs followSecond` and `node build.mjs followThird`.
