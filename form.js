@@ -97,6 +97,27 @@
     return true;
   }
 
+  // External TestFlight groups that people are in. Without one, builds stay for internal testing only, and Apple reviews nothing.
+  const outsideGroups = async app => {
+    const groups = (await website('GET', `/iris/v1/betaGroups?filter[app]=${encodeURIComponent(app)}&limit=50`)).data.filter(g => g.id && g.attributes.isInternalGroup === false), used = [];
+    for (const { id, attributes } of groups) if ((await website('GET', `/iris/v1/betaGroups/${id}/betaTesters?limit=1`)).data.length) used.push({ id, name: attributes.name || 'External' });
+    return used;
+  };
+
+  // Sends every build to those groups too, after Apple's review, or stops that. Returns whether they get every build.
+  // Such builds can't be "internal testing only", and Apple wants the workflow locked: only Admins and App Managers can change it or start it.
+  async function sendOutside({ base, product, outside }, on) {
+    const path = `${base}/products/${product}/workflows-v15/${workflowID(product)}`, content = need((await api('GET', path))?.content, 'workflow'), ids = outside.map(g => g.id);
+    const archive = need(content.actions?.find(a => a.action_type === 'archive'), 'archive step'), posts = need(content.post_actions, 'list of steps after a build');
+    const mine = posts.find(a => a.type === 'testFlight_external' && a.deployment_config?.archive_action_id === archive.id), to = { beta_tester_ids: [], beta_group_ids: [], ...mine?.deployment_config.testflight_deployment_ids };
+    if (on === undefined) return ids.every(id => to.beta_group_ids.includes(id));
+    to.beta_group_ids = [...to.beta_group_ids.filter(id => !ids.includes(id)), ...(on ? ids : [])];
+    const post = (to.beta_group_ids.length || to.beta_tester_ids.length) && { ...(mine || { id: uuid(), name: 'TestFlight External Testing - iOS', type: 'testFlight_external' }), deployment_config: { ...mine?.deployment_config, archive_action_id: archive.id, testflight_deployment_ids: to } };
+    const actions = content.actions.map(a => a === archive ? { ...a, archive_config: { ...a.archive_config, distribution_type: post ? 'testFlightExternalAndAppStore' : 'testFlightInternalOnly' } } : a);
+    await api('PUT', path, { ...content, locked: post ? true : content.locked, actions, post_actions: [...posts.filter(a => a !== mine), ...(post ? [post] : [])] });
+    return on;
+  }
+
   // Xcode Cloud counts by itself and doesn't see GitHub's builds, and TestFlight refuses a number it has seen. Only ever raises the number.
   async function raiseNumber({ base, product, bundle }, log) {
     const path = `${base}/products/${product}/next-build-number`, highest = await highestBuild(bundle), next = (await api('GET', path).catch(() => null))?.next_build_number;
@@ -305,21 +326,21 @@
   const testerButton = el('button', BUTTON, { textContent: 'Add me to TestFlight', hidden: true });
   const checkButton = el('button', BUTTON, { textContent: 'Check' }), goButton = el('button', BUTTON + ';background:#1a7f37', { textContent: 'Set up Xcode Cloud', hidden: true }), buildButton = el('button', BUTTON + ';background:#1a7f37', { textContent: 'Start a build', hidden: true });
   const groupButton = el('button', BUTTON, { textContent: 'Send builds to my TestFlight group', hidden: true });
-  const automaticButton = el('button', BUTTON, { hidden: true });
+  const automaticButton = el('button', BUTTON, { hidden: true }), outsideButton = el('button', BUTTON, { hidden: true });
   const close = el('button', BUTTON + ';background:#666', { textContent: 'Close' }), output = el('div', 'font:15px/1.5 system-ui;overflow-wrap:anywhere', { ariaLive: 'polite' });
   const panel = el('div', 'position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#fff;color:#111;color-scheme:light;padding:20px 16px 40px', { id: 'loop-xcc' },
     el('div', 'max-width:520px;margin:0 auto', {},
       el('h2', 'font:700 22px system-ui;margin:0 0 8px;color:#111', { textContent: 'Set up Xcode Cloud for {{name}}' }),
       el('p', 'font:15px/1.4 system-ui;margin:0 0 16px', { textContent: 'Check looks everything up and creates nothing.' }),
       field('Team', team), field('GitHub username', repo), field('Branch', branch), lastField, nameField, companyField,
-      checkButton, goButton, testerButton, buildButton, groupButton, automaticButton, close, output));
+      checkButton, goButton, testerButton, buildButton, groupButton, automaticButton, outsideButton, close, output));
   document.body.append(panel);
   frame = el('iframe', 'display:none', { title: 'requests' }); panel.append(frame);
 
   const log = (text, color = '#111', href) => output.append(el('div', `color:${color}`, {}, href ? el('a', 'font-weight:600;color:inherit', { href, target: '_blank', rel: 'noopener', textContent: text }) : text));
   let teams = [], plan = null, made = null, busy = false;
-  const lock = on => { busy = on; for (const e of [team, repo, branch, last, appName, company, checkButton, goButton, testerButton, buildButton, groupButton, automaticButton, close]) e.disabled = on; };
-  const reset = () => { plan = null; goButton.hidden = buildButton.hidden = testerButton.hidden = groupButton.hidden = automaticButton.hidden = true; };
+  const lock = on => { busy = on; for (const e of [team, repo, branch, last, appName, company, checkButton, goButton, testerButton, buildButton, groupButton, automaticButton, outsideButton, close]) e.disabled = on; };
+  const reset = () => { plan = null; goButton.hidden = buildButton.hidden = testerButton.hidden = groupButton.hidden = automaticButton.hidden = outsideButton.hidden = true; };
   const BY_HAND = 'Add yourself by hand: close this form, open your app, choose TestFlight, then tap + next to Internal Testing.';
   const GROUP_BY_HAND = 'After each build, open your app in App Store Connect, choose TestFlight, open your group under Internal Testing, and add the build there.';
   const connectGroups = async (ready, extra) => { await sendToGroups(ready, true, extra); log('TestFlight: your group gets every build', '#1a7f37'); };
@@ -364,6 +385,19 @@
       automaticButton.textContent = ready.automatic ? 'Turn off automatic updates' : 'Turn on automatic updates'; automaticButton.hidden = false;
     } catch (error) { log(`Could not ${isNew ? 'turn on' : 'look up'} automatic updates (${error.message}).${isNew ? ' Tap Check to try again.' : ''}`); }
   };
+  const REVIEW = 'Apple reviews a build before external testers can get it. Internal testers don\'t wait for that.', named = groups => groups.map(g => g.name).join(', ');
+  // Says nothing to people without external testers. As with automatic updates, a new setup includes them, and for one that exists, people choose.
+  const offerOutside = async (ready, isNew) => {
+    if (!ready.app) return;
+    try {
+      ready.outside = await outsideGroups(ready.app);
+      if (!ready.outside.length) return;
+      ready.sendsOutside = await sendOutside(ready);
+      if (isNew && !ready.sendsOutside) ready.sendsOutside = await sendOutside(ready, true);
+      log(`External testers (${named(ready.outside)}): ${ready.sendsOutside ? 'get every build too. ' + REVIEW : 'do not get your builds. ' + REVIEW}`);
+      outsideButton.textContent = ready.sendsOutside ? 'Stop sending builds to external testers' : 'Send builds to my external testers too'; outsideButton.hidden = false;
+    } catch (error) { log(`Could not ${isNew ? 'send builds to' : 'look up'} your external testers (${error.message}). Your internal testers are not affected.${isNew ? ' Tap Check to try again.' : ''}`); }
+  };
   for (const e of [team, repo, branch, last, appName, company]) e.addEventListener('input', reset);
   const run = async work => {
     if (busy) return; lock(true); output.replaceChildren();
@@ -381,15 +415,19 @@
     reset();
     if (!teams[team.value]) throw new Error('Choose a team.');
     plan = await check({ team: teams[team.value], repo: repo.value.trim().replace(/^@?([\w.-]+)$/, '$1/{{fork}}'), branch: branch.value.trim(), lastBuild: last.value.trim(), appName: appName.value.trim(), company: company.value.trim() }, log, made);
-    if (plan.ready) { log('Xcode Cloud is already set up.', '#1a7f37'); await offerBuild(plan); await offerAutomatic(plan); return; }
+    if (plan.ready) { log('Xcode Cloud is already set up.', '#1a7f37'); await offerBuild(plan); await offerAutomatic(plan); await offerOutside(plan); return; }
     log('Everything needed is there. Nothing has been created yet.', '#1a7f37');
     if (canUpdate(plan)) log(`Automatic updates will be on: Apple builds LoopKit's latest ${plan.branch} every Sunday, without changing your fork. You can turn them off after setup.`);
+    if (!plan.newApp) try {
+      const outside = await outsideGroups(await appID(plan.bundle));
+      if (outside.length) log(`Builds will also go to your external testers (${named(outside)}). ${REVIEW} You can turn this off after setup.`);
+    } catch { /* setup looks again, and says so if it fails */ }
     goButton.textContent = plan.newApp ? 'Create a new app and set up Xcode Cloud' : 'Set up Xcode Cloud'; goButton.hidden = false;
   });
   goButton.onclick = () => run(async () => {
     const current = plan; reset(); if (!current) return;
     const ready = await setUp(current, log, id => { made = { id, bundle: current.bundle, repo: current.repo }; });
-    made = null; log('Done. Xcode Cloud is set up.', '#1a7f37'); await offerBuild(ready, true); await offerAutomatic(ready, true); await offerOnlyPhones(ready);
+    made = null; log('Done. Xcode Cloud is set up.', '#1a7f37'); await offerBuild(ready, true); await offerAutomatic(ready, true); await offerOutside(ready, true); await offerOnlyPhones(ready);
   });
   testerButton.onclick = () => run(async () => {
     const current = plan; reset(); if (!current?.app) return;
@@ -418,6 +456,12 @@
       log(`Automatic updates are on. Apple builds LoopKit's latest ${current.branch} every Sunday. Builds you start by hand use it too.`, '#1a7f37');
       log(SHARED); await offerOnlyPhones(current);
     } else log('Automatic updates are off. Builds now use your fork as it is, which may be older than the {{name}} you are running. Sync your fork before you start a build.', '#1a7f37');
+    plan = current; buildButton.hidden = false;
+  });
+  outsideButton.onclick = () => run(async () => {
+    const current = plan; reset(); if (!current?.ready) return;
+    if (await sendOutside(current, !current.sendsOutside)) log(`New builds also go to your external testers (${named(current.outside)}). ${REVIEW}`, '#1a7f37');
+    else log('New builds go to internal testers only.', '#1a7f37');
     plan = current; buildButton.hidden = false;
   });
   close.onclick = () => panel.remove();

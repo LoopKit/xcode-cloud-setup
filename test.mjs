@@ -40,7 +40,7 @@ function page(mark, app) {
     if (m === 'PATCH' && url === '/iris/v1/visions/s') { vision = body.data.attributes[V]; return reply(200, { data: {} }); }
     if (m === 'PATCH' && url.startsWith('/iris/v1/betaGroups/')) { Object.assign(groups.find(g => g.id === body.data.id).attributes, body.data.attributes); return reply(200, { data: {} }); }
     if (url.startsWith('/iris/v1/apps/9?include=')) return reply(200, { data: { id: '9', relationships: { iosAppToMacAppStoreOptInSetting: { data: { type: 'macs', id: 's' } }, iosAppToAppStoreOnVisionOsOptInSetting: { data: { type: 'visions', id: 's' } } } }, included: [setting('macs', M, mac), setting('visions', V, vision)] });
-    if (url.includes('/betaTesters?')) return reply(200, { data: tester ? [{}] : [] });
+    if (url.includes('/betaTesters?')) return reply(200, { data: tester && !url.includes('/empty/') ? [{}] : [] });
     if (url.startsWith('/iris/v1/betaGroups') && m === 'GET') return mode === 'nolookup' ? reply(403) : reply(200, { data: groups || group ? groups || [{ id: 'g1', attributes: { isInternalGroup: true, hasAccessToAllBuilds: true } }] : [{ attributes: { isInternalGroup: false } }] });
     if (url === '/iris/v1/betaGroups') { group = true; return reply(201, { data: { id: 'g1' } }); }
     if (url === '/iris/v1/betaTesters') { if (mode === 'notester') return reply(409, 'no'); tester = true; return reply(201, { data: {} }); }
@@ -74,7 +74,7 @@ function page(mark, app) {
   const buttons = () => [...$().querySelectorAll('button')], text = () => $().querySelector('[style*="overflow-wrap"]').innerText;
   const open = async () => { location.href = mark; for (let i = 0; i < 40 && !($() && !buttons()[0].disabled); i++) await wait(50); await wait(100); };
   const fill = (r = 'me/' + app.fork, n = '') => { const f = $().querySelectorAll('input'); f[0].value = r; f[2].value = n; f.forEach(e => e.dispatchEvent(new Event('input'))); };
-  const click = async i => { buttons()[i].click(); await wait(250); };
+  const click = async i => { buttons()[i].click(); for (let n = 0; n < 500 && (n < 1 || buttons()[0].disabled); n++) await wait(20); };
   const out = [], ok = (name, pass) => out.push((pass ? 'pass ' : 'FAIL ') + name);
   const made = () => calls.filter(c => c.m !== 'PATCH' && !/scm-repositories|preflight/.test(c.p)), turned = () => calls.filter(c => c.m === 'PATCH');
   // A workflow made before the form connected TestFlight groups, with settings the form does not know.
@@ -140,6 +140,24 @@ function page(mark, app) {
         delete window.SHORTCUT; await scenario('exists'); fill(); await click(0); ok('the bookmark explains', buttons()[5].hidden && /with the shortcut/.test(text()));
       }
       delete window.SHORTCUT;
+      const X = (id, name) => ({ id, attributes: { name, isInternalGroup: false } }), out1 = () => flow.post_actions?.find(a => a.type === 'testFlight_external'), kind = () => flow.actions[0].archive_config?.distribution_type, onlyInside = () => !out1() && !flow.locked && kind() === 'testFlightInternalOnly';
+      const begin = async (m, g) => { await scenario(m); tester = true; groups = g; fill(); await click(0); };
+      for (const [what, g] of [['no external group', [G('g1')]], ['an empty external group', [G('g1'), X('empty', 'Old')]]]) {
+        await begin('ok', g); await click(1); ok(`${what}: internal only, no review`, onlyInside() && sent() === 'g1' && !/xternal|review/.test(text()) && buttons()[6].hidden);
+        await begin('exists', g); await click(4); ok(`${what}: nothing offered`, !out1() && !flow.locked && !/xternal|review/.test(text()) && buttons()[6].hidden);
+      }
+      await begin('ok', [G('g1'), X('x1', 'Family'), X('empty', 'Old'), X('x2', 'Friends')]);
+      ok('check says external testers are included, changes nothing', /also go to your external testers \(Family, Friends\)\. Apple reviews/.test(text()) && made().length === 0);
+      await click(1); const e1 = out1();
+      ok('a new setup sends builds to external testers too', kind() === 'testFlightExternalAndAppStore' && flow.locked === true && e1?.deployment_config.testflight_deployment_ids.beta_group_ids.join() === 'x1,x2' && e1.deployment_config.archive_action_id === flow.actions[0].id && /^[0-9a-f-]{36}$/.test(e1.id) && sent() === 'g1' && /get every build too/.test(text()) && !buttons()[3].hidden && !made().some(x => x.p.includes('/builds/')));
+      await click(6); ok('and can stop that', !out1() && kind() === 'testFlightInternalOnly' && sent() === 'g1' && /internal testers only/.test(text()) && !buttons()[3].hidden);
+      await begin('ok', [G('g1'), X('x1', 'Family')]); const send = window.JSON.stringify; JSON.stringify = (v, ...a) => { if (v?.post_actions?.some(p => p.type === 'testFlight_external')) failOnce = 'workflows-v15'; return send(v, ...a); }; await click(1); JSON.stringify = send;
+      ok('the internal group still works if Apple refuses', /Done\./.test(text()) && /internal testers are not affected/.test(text()) && sent() === 'g1' && onlyInside() && !buttons()[3].hidden);
+      await begin('exists', [G('g1'), X('x1', 'Family')]); await click(4); calls.length = 0; await click(0); const was1 = JSON.stringify(flow);
+      ok('an existing setup is asked first', /\(Family\): do not get your builds/.test(text()) && /^Send/.test(buttons()[6].textContent) && !buttons()[6].hidden && made().length === 0);
+      flow.post_actions.push({ id: 'n', type: 'notify' }); await click(6); ok('then sends them, keeps the rest', made().length === 1 && out1().deployment_config.testflight_deployment_ids.beta_group_ids.join() === 'x1' && flow.post_actions.length === 3 && sent() === 'g1' && flow.future.x === 1 && flow.environment_variables[0].id === 'v' && !/scheduled/.test(was1));
+      calls.length = 0; await click(0); ok('sees that they get builds', /\(Family\): get every build too/.test(text()) && /^Stop/.test(buttons()[6].textContent) && made().length === 0);
+      out1().deployment_config.testflight_deployment_ids.beta_tester_ids = ['own']; await click(6); ok("keeps external testers the form didn't add", out1()?.deployment_config.testflight_deployment_ids.beta_tester_ids.join() === 'own' && !out1().deployment_config.testflight_deployment_ids.beta_group_ids.length && kind() === 'testFlightExternalAndAppStore');
       const macVision = { iosBuildsAvailableForAppleSiliconMac: true, iosBuildsAvailableForAppleVision: true }, phone = async () => { mac = vision = true; await scenario('ok'); tester = true; groups = [G('g1'), G('g2', false)]; Object.assign(groups[0].attributes, macVision); fill(); await click(0); };
       await phone(); ok('check leaves Mac and Vision Pro alone', turned().length === 0); await click(1); const g = groups[0].attributes;
       if (app.onlyPhones) {
