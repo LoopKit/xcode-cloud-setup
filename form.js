@@ -9,7 +9,7 @@
   const AUTOMATIC = {{automatic}}; // offer automatic updates, which need LOOP_AUTO_UPDATE in the app's build script
   if (FIRST_TIME && location.hostname === 'developer.apple.com') return;
 
-  // What the shortcut asked for and found on GitHub. The bookmark has none of this.
+  // What the shortcut asked for and found on GitHub. The bookmark has none of this, so then the form looks there itself.
   const given = typeof SHORTCUT === 'undefined' ? {} : SHORTCUT;
 
   // App Store Connect's pages replace window.fetch, and theirs fails or hangs on some of these requests. An empty frame has the browser's own.
@@ -33,6 +33,14 @@
     if (!response.ok) throw new Error(`${method} ${path.replace(/^\/teams\/[^/]+/, '').split('?')[0]}: HTTP ${response.status} ${text.slice(0, 300)}`);
     if (!text) return null;
     try { return JSON.parse(text); } catch { throw new Error(`${method} ${path.replace(/^\/teams\/[^/]+/, '')}: Apple's answer was not in the expected form.`); }
+  }
+
+  // The build script in the fork, 'Not Found', or '' if GitHub gave no answer. GitHub gets only the fork's name and the branch.
+  async function scriptOnGitHub(repo, branch) {
+    try {
+      const response = await request(`https://api.github.com/repos/${repo}/contents/ci_scripts/ci_post_clone.sh?ref=${encodeURIComponent(branch)}`, { credentials: 'omit', cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json' } }, 15);
+      return response.status === 404 ? 'Not Found' : response.ok ? await response.text() : '';
+    } catch { return ''; }
   }
 
   function need(value, what) {
@@ -242,9 +250,10 @@
     if (!branch) throw new Error('Enter the branch to build.');
     const base = '/teams/' + need(team.id, 'team ID'), bundle = `{{bundle}}`;
 
-    const asked = repo === `${given.name}/{{fork}}` && branch === given.branch; // the fields may have been changed since
-    if (asked && given.script === 'Not Found') throw new Error(`GitHub has no build script in ${repo}, branch ${branch}, so a build would fail. {{noScript}} Then close this form and run the shortcut again.`);
-    const hasScript = asked && given.script.startsWith('#!');
+    const asked = given.script && repo === `${given.name}/{{fork}}` && branch === given.branch; // the fields may have been changed since
+    const script = asked ? given.script : await scriptOnGitHub(repo, branch);
+    if (script === 'Not Found') throw new Error(`GitHub has no build script in ${repo}, branch ${branch}, so a build would fail. {{noScript}} Then ${asked ? 'close this form and run the shortcut' : 'check'} again.`);
+    const hasScript = script.startsWith('#!');
     if (hasScript) log('Build script: found in your fork');
 
     let app = await api('GET', `${base}/apps/find?bundle_id=${encodeURIComponent(bundle)}`, undefined, true);
@@ -272,7 +281,7 @@
       if (!halfway) {
         const other = AUTOMATIC && (await api('GET', pathOf({ base, product, flow: secondID(product) }), undefined, true))?.content;
         const second = other ? need(other.start_conditions?.manual?.branch?.branch?.patterns?.[0]?.pattern, 'branch for the second workflow') : '';
-        return { ready: true, base, repo, bundle, branch, hasScript, product, second, flow: second === branch ? secondID(product) : undefined };
+        return { ready: true, base, repo, bundle, branch, hasScript, script, product, second, flow: second === branch ? secondID(product) : undefined };
       }
       log('Xcode Cloud: setup stopped halfway last time, and will continue');
     } else if (madeProduct?.bundle === bundle && madeProduct.repo === repo) product = madeProduct.id;
@@ -290,7 +299,7 @@
     const { issues } = await api('POST', `${base}/onboarding-preflight-v2`, { git_remote_url: git });
     if (need(issues, 'list of issues').length) throw new Error('Apple refuses the setup: ' + JSON.stringify(issues));
     log('GitHub: connected');
-    return { base, repo, bundle, app, newApp, linked: !!linked, product, handle, branch, hasScript, nextBuild: highest + 1 };
+    return { base, repo, bundle, app, newApp, linked: !!linked, product, handle, branch, hasScript, script, nextBuild: highest + 1 };
   }
 
   const uuid = () => { // crypto.randomUUID is missing in older browsers
@@ -347,7 +356,7 @@
     log(`Next build number: ${plan.nextBuild}`);
     await api('PUT', path, flow);
     log('Workflow: builds for TestFlight');
-    return { ready: true, base, repo: plan.repo, bundle, branch, hasScript: plan.hasScript, product };
+    return { ready: true, base, repo: plan.repo, bundle, branch, hasScript: plan.hasScript, script: plan.script, product };
   }
 
   if (location.hostname !== HOST) { alert(`Open ${HOST} and sign in first, then run this there.`); return; }
@@ -409,7 +418,7 @@
     } catch (error) { log(`Could not send builds to your TestFlight group (${error.message}). ${GROUP_BY_HAND}`, '#b00020'); }
     buildButton.hidden = false;
     log(`Start a build of branch ${ready.branch} when you want one. It goes to TestFlight, and can install by itself if automatic updates are on.`);
-    // Apple's page can't read GitHub. If the shortcut didn't look, people can look for themselves.
+    // If GitHub gave no answer, people can look for themselves.
     if (!ready.hasScript) log('Synced your fork? This link should show a file', '#0a63c9', `https://github.com/${ready.repo}/blob/${ready.branch.split('/').map(encodeURIComponent).join('/')}/ci_scripts/ci_post_clone.sh`);
   };
   // Never a reason to stop: the app works the same if this fails.
@@ -418,7 +427,7 @@
     try { if (await onlyPhones(app)) log('Mac and Vision Pro: turned off, because {{name}} is only for iPhone'); }
     catch (error) { log(`Could not turn off Mac and Vision Pro (${error.message}). You can ignore this.`); }
   };
-  const canUpdate = plan => AUTOMATIC && ['main', 'dev'].includes(plan.branch) && plan.hasScript && given.script.includes(LATEST);
+  const canUpdate = plan => AUTOMATIC && ['main', 'dev'].includes(plan.branch) && plan.hasScript && plan.script.includes(LATEST);
   const shared = ready => ready.second ? `Each one is a new version for every phone in the groups that get ${ready.branch}. To choose when a phone installs it, turn off Automatic Updates for {{name}} in TestFlight on that phone.` : 'Each one is a new version for every phone that uses your TestFlight. To choose when each phone installs it, turn off Automatic Updates for {{name}} in TestFlight on that phone.';
   // A new setup gets automatic updates. For one that exists, people choose.
   const offerAutomatic = async (ready, isNew) => {
@@ -428,8 +437,8 @@
       if (isNew && !ready.automatic && canUpdate(ready)) { ready.automatic = await automatic(ready, true); log(shared(ready)); }
       if (ready.automatic) log(`Automatic updates: on. Every build uses LoopKit's latest ${ready.automatic}, and one starts every Sunday.`);
       else if (!['main', 'dev'].includes(ready.branch)) return;
-      else if (!ready.hasScript) { log('Automatic updates: off. To turn them on, open this form with the shortcut, so it can check your fork.'); return; }
-      else if (!given.script.includes(LATEST)) { log('Automatic updates: off. Your fork has an older build script. Sync your fork, then run the shortcut again to turn them on.'); return; }
+      else if (!ready.hasScript) { log('Automatic updates: off. GitHub gave no answer about your fork, so they can\'t be turned on now. Check again later.'); return; }
+      else if (!ready.script.includes(LATEST)) { log(`Automatic updates: off. Your fork has an older build script. Sync your fork, then ${given.script ? 'run the shortcut' : 'check'} again to turn them on.`); return; }
       else log(`Automatic updates: off. If you turn them on, Apple builds LoopKit's latest ${ready.branch} every Sunday, and you don't have to sync your fork.`);
       automaticButton.textContent = ready.automatic ? 'Turn off automatic updates' : 'Turn on automatic updates'; automaticButton.hidden = false;
     } catch (error) { log(`Could not ${isNew ? 'turn on' : 'look up'} automatic updates (${error.message}).${isNew ? ' Tap Check to try again.' : ''}`); }

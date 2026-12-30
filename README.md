@@ -9,7 +9,7 @@ Set up Xcode Cloud from an iPhone, without a Mac. The guides:
 
 **Trio works only from its `dev` branch for now.** The build script Xcode Cloud needs was added there in [nightscout/Trio#1914](https://github.com/nightscout/Trio/pull/1914) and isn't in `main` yet.
 
-The shortcut asks for your GitHub username once, when you add it. Each time you run it, it looks on GitHub for the build script in your fork, then opens a form on App Store Connect, in your own browser. It uses your existing sign-in there, never sees your password, and sends nothing to us. **Check** changes nothing, **Set up Xcode Cloud** creates the Xcode Cloud product and workflow, and **Start a build** starts a build.
+The shortcut asks for your GitHub username once, when you add it. Each time you run it, it looks on GitHub for the build script in your fork, then opens a form on App Store Connect, in your own browser. It uses your existing sign-in there, never sees your password, and sends nothing to us. The bookmark opens the same form, which then looks for the build script on GitHub itself. **Check** changes nothing, **Set up Xcode Cloud** creates the Xcode Cloud product and workflow, and **Start a build** starts a build.
 
 It uses calls that Xcode and the App Store Connect website make but Apple doesn't document, so Apple could change them and it could stop working. EJM0 worked out the setup calls in [nightscout/Trio#1914](https://github.com/nightscout/Trio/pull/1914).
 

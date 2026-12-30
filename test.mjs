@@ -19,7 +19,7 @@ const bookmark = key => source(key).replaceAll('appstoreconnect.apple.com', 'loc
 // The same bookmark as on Apple's developer site: that host becomes this one instead.
 const onDeveloperSite = key => source(key).replace(/(["'`])developer\.apple\.com\1/g, '$1localhost$1');
 function page(mark, app) {
-  const calls = []; let mode = 'ok', failOnce = null, product = null, group = false, appMade = false, flow = {}, flow2 = null, tester = false, unlisted = 0, groups = null, counter = 58, mac = true, vision = true, refuse = false;
+  const calls = []; let mode = 'ok', failOnce = null, product = null, group = false, appMade = false, flow = {}, flow2 = null, tester = false, hub = null, asks = [], unlisted = 0, groups = null, counter = 58, mac = true, vision = true, refuse = false;
   const T = '/ci/api/teams/t1', reply = (s, b) => new Response(b === undefined ? '' : JSON.stringify(b), { status: s });
   const real = window.fetch;
   // The page's own fetch hangs, as on Apple's page; the form must use the frame's.
@@ -27,6 +27,8 @@ function page(mark, app) {
   Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get: () => ({ fetch: mock }) });
   const mock = async (url, o = {}) => {
     url = url.replace(location.origin, '');
+    // GitHub, only when the shortcut has not answered. No `hub` means it can't be reached.
+    if (url.startsWith('https://api.github.com/')) { asks.push(url + ' ' + o.credentials); if (!hub) throw new TypeError('Failed to fetch'); return new Response(hub[1], { status: hub[0] }); }
     const m = o.method || 'GET', body = o.body && JSON.parse(o.body), p = url.replace(T, '');
     if (!url.startsWith('/')) out.push('FAIL contacted ' + url);
     if (m !== 'GET') calls.push({ m, p, body });
@@ -117,7 +119,7 @@ function page(mark, app) {
       await look([G('g1')]); failOnce = 'workflows-v15'; await click(4); ok('explains adding a build by hand', /HTTP 500/.test(text()) && /add the build there/.test(text()) && !flow.post_actions.length && !buttons()[3].hidden);
       await scenario('ok'); tester = true; groups = [G('g1')]; fill(); await click(0); await click(1); ok('a new setup connects the group', /your group gets every build/.test(text()) && sent() === 'g1' && flow.actions[0].id === flow.post_actions[0].deployment_config.archive_action_id);
       const go = async (script, b = 'main') => { window.SHORTCUT = { name: 'me', branch: b, script }; await scenario('exists'); tester = true; groups = [G('g1')]; await click(0); }, NEW = '#!/bin/sh\nLOOP_AUTO_UPDATE\nLOOP_AUTO_UPDATE';
-      await go(NEW);
+      asks.length = 0; await go(NEW);
       if (!app.automatic) ok('does not offer automatic updates', buttons()[5].hidden && !/Automatic updates/.test(text()));
       else {
         ok('offers automatic updates, changes nothing', /Automatic updates: off/.test(text()) && /Turn on/.test(buttons()[5].textContent) && !buttons()[5].hidden && made().length === 0);
@@ -138,7 +140,21 @@ function page(mark, app) {
         await click(5); ok('and can turn them off', !flow.start_conditions.scheduled_branch && !flow.environment_variables.some(v => v.name === 'LOOP_AUTO_UPDATE') && sent() === 'g1');
         await fresh(NEW, 'dev'); await click(1); ok('also for dev', isOn() === 'dev1');
         for (const [script, b] of [['#!/bin/sh', 'main'], [NEW, 'mine']]) { await fresh(script, b); const quiet = !/will be on/.test(text()); await click(1); ok(`sets up without them: ${b}, ${script.length > 9 ? 'new' : 'old'} script`, quiet && /Done\./.test(text()) && !flow.start_conditions.scheduled_branch && !buttons()[3].hidden); }
-        delete window.SHORTCUT; await scenario('exists'); fill(); await click(0); ok('the bookmark explains', buttons()[5].hidden && /with the shortcut/.test(text()));
+        ok('the shortcut looked, so the form does not', asks.length === 0);
+        const mark = async (m, answer, b = 'main') => { delete window.SHORTCUT; hub = answer; asks.length = 0; await scenario(m); tester = true; groups = [G('g1')]; fill(); const f = $().querySelectorAll('input')[1]; f.value = b; f.dispatchEvent(new Event('input')); await click(0); };
+        await mark('exists', null); ok('the bookmark explains if GitHub is unreachable', buttons()[5].hidden && /gave no answer/.test(text()) && !buttons()[3].hidden && !!$().querySelector('a'));
+        await mark('exists', [403, 'rate limit']); ok('and if GitHub refuses', buttons()[5].hidden && /gave no answer/.test(text()) && !buttons()[3].hidden);
+        await mark('exists', [200, NEW]); ok('the bookmark offers them', /found in your fork/.test(text()) && /Turn on/.test(buttons()[5].textContent) && !buttons()[5].hidden && made().length === 0 && !$().querySelector('a'));
+        ok('asks GitHub only for the script', asks.join() === `https://api.github.com/repos/me/${app.fork}/contents/ci_scripts/ci_post_clone.sh?ref=main omit`);
+        await click(5); ok('and turns them on', isOn() === 'main1');
+        await mark('exists', [200, '#!/bin/sh']); ok('the bookmark needs the new script too', buttons()[5].hidden && /older build script.*then check again/.test(text()));
+        hub = [200, NEW]; await click(0); ok('and sees a synced fork', !buttons()[5].hidden && /found in your fork/.test(text()));
+        await mark('ok', [200, NEW], 'dev'); await click(1); ok('a new setup from the bookmark has them on', isOn() === 'dev1' && asks.every(a => a.includes('ref=dev ')));
+        await mark('ok', [200, '#!/bin/sh']); await click(1); ok('but not with an old script', /Done\./.test(text()) && !flow.start_conditions.scheduled_branch);
+        window.SHORTCUT = { name: 'other', branch: 'main', script: '#!/bin/sh' }; hub = [200, NEW]; asks.length = 0; await scenario('exists'); tester = true; groups = [G('g1')]; fill(); await click(0); ok('a changed username is looked up', asks.length === 1 && !buttons()[5].hidden);
+      }
+      { // every app: a fork without the script stops before anything is created
+        delete window.SHORTCUT; hub = [404, '{"message":"Not Found"}']; await scenario('ok'); fill(); await click(0); ok('the bookmark stops without a build script', /has no build script/.test(text()) && /Then check again/.test(text()) && buttons()[1].hidden && !calls.length); hub = null;
       }
       delete window.SHORTCUT;
       const X = (id, name) => ({ id, attributes: { name, isInternalGroup: false } }), out1 = () => flow.post_actions?.find(a => a.type === 'testFlight_external'), kind = () => flow.actions[0].archive_config?.distribution_type, onlyInside = () => !out1() && !flow.locked && kind() === 'testFlightInternalOnly';

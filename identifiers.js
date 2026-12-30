@@ -91,7 +91,7 @@
     try { await work(); } catch (error) { log('Stopped: ' + error.message, '#b00020'); if (teams.length) log('Check again to see what is still missing.'); }
     finally { busy = false; for (const e of controls) e.disabled = false; }
   };
-  const next = () => log('Your Apple account is ready for {{name}}. Next, open App Store Connect in Safari and run this shortcut again there.', '#1a7f37');
+  const next = () => log('Your Apple account is ready for {{name}}. Next, open App Store Connect in this browser and run this again there.', '#1a7f37');
   teamSelect.oninput = () => { plan = null; goButton.hidden = true; };
   checkButton.onclick = () => run(async () => {
     plan = null; if (!teams[teamSelect.value]) throw new Error('Choose a team.');

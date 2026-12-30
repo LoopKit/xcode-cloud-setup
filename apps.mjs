@@ -32,7 +32,7 @@ export const apps = {
     buildTime: 'When it finishes, it appears in TestFlight.',
     notice: `<div class="notice">
 <p><b>For now, this works only with Trio's dev branch</b>, the development version. Xcode Cloud needs a build script that Trio <a href="https://github.com/nightscout/Trio/pull/1914">added to <b>dev</b></a> on December 28, 2026. It isn't in <b>main</b>, the released version, yet.</p>
-<p>If you use <b>main</b>, keep building Trio the way you do now, and come back later. If you choose <b>main</b> in the shortcut, the form stops when you tap <b>Check</b>, and says GitHub has no build script. The bookmark near the end of this page can't look for the script, so it wouldn't stop.</p>
+<p>If you use <b>main</b>, keep building Trio the way you do now, and come back later. If you choose <b>main</b> in the shortcut, the form stops when you tap <b>Check</b>, and says GitHub has no build script.</p>
 <p>If you use <b>dev</b>, sync that branch of your fork first, as in step 1. Then choose <b>dev</b> in the shortcut.</p>
 </div>
 `,
@@ -72,9 +72,6 @@ apps.follow = {
 for (const app of Object.values(apps)) {
   const isNew = app.page === 'page-new.html';
   app.mailNote = app.onlyPhones !== 'true' ? '' : `\n<p><b>Apple may email you that the build "has one or more issues"</b>, about Macs with Apple silicon and Apple Vision Pro. You can ignore that email: ${app.name} isn't made for those devices, and it works the same on your iPhone.</p>`;
-  // The bookmark can't read the fork's build script, so form.js never offers it automatic updates.
-  const byHand = `<p><b>A bookmark can't turn on automatic updates.</b> To turn them on, run the shortcut once on an iPhone, tap <b>Check</b>, then <b>Turn on automatic updates</b>. Until then, no build starts by itself. To get a new version, sync your ${isNew ? 'copy on GitHub' : 'fork'}, click the bookmark in App Store Connect, tap <b>Check</b>, then <b>Start a build</b>. Do this before the 90 days are up.</p>`;
-  app.bookmarkUpdates = app.automatic !== 'true' ? '' : isNew ? '\n' + byHand : byHand + '\n';
   app.later = app.automatic !== 'true'
     ? (isNew ? '<p>Builds never start by themselves, and each one expires after 90 days. To build again, open your copy on GitHub and tap <b>Sync fork</b>, then run the shortcut in App Store Connect, tap <b>Check</b>, and tap <b>Start a build</b>.</p>'
       : '<p>To build again later, sync your fork, run the shortcut the same way, tap <b>Check</b>, then <b>Start a build</b>. Builds never start by themselves, and each one expires after 90 days, so build again before then.</p>')
