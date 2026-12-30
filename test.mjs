@@ -7,7 +7,7 @@ const expected = {
   loop: { name: 'Loop', fork: 'LoopWorkspace', bundle: 'com.ABCDE12345.loopkit.Loop', container: 'LoopWorkspace.xcworkspace', scheme: 'LoopWorkspace', minIOS: '17.6', variables: {} },
   trio: { name: 'Trio', fork: 'Trio', bundle: 'org.nightscout.ABCDE12345.trio', container: 'Trio.xcworkspace', scheme: 'Trio', minIOS: '17.6', variables: {} },
 };
-expected.loop.onlyPhones = true;
+expected.loop.onlyPhones = expected.loop.automatic = true;
 expected.new = { ...expected.loop, firstTime: true };
 expected.follow = { name: 'LoopFollow', fork: 'LoopFollow', bundle: 'com.ABCDE12345.LoopFollow', container: 'LoopFollow.xcworkspace', scheme: 'LoopFollow', minIOS: '18.0', variables: {}, firstTime: true };
 // The page for Apple's developer site, and what each identifier must have there.
@@ -15,9 +15,7 @@ const developer = {
   identifiers: { mark: 'new', name: 'Loop', main: 'com.ABCDE12345.loopkit.Loop', group: 'group.com.ABCDE12345.loopkit.LoopGroup', needs: 'the App Group, Time Sensitive Notifications', caps: { '': 'APP_GROUPS,HEALTHKIT,NFC_TAG_READING,PUSH_NOTIFICATIONS,SIRIKIT,USERNOTIFICATIONS_TIMESENSITIVE', '.Loop-Intent-Extension': 'APP_GROUPS', '.statuswidget': 'APP_GROUPS', '.LoopWidgetExtension': 'APP_GROUPS', '.LoopWatch': '', '.LoopWatch.watchkitextension': 'HEALTHKIT,SIRIKIT' } },
   'follow-identifiers': { mark: 'follow', name: 'LoopFollow', main: 'com.ABCDE12345.LoopFollow', group: 'group.com.ABCDE12345.LoopFollow', needs: 'the App Group', caps: { '': 'APP_GROUPS,PUSH_NOTIFICATIONS', '.LoopFollowLAExtension': 'APP_GROUPS', '.LoopFollowNotificationService': 'APP_GROUPS', '.watchkitapp': 'APP_GROUPS', '.watchkitapp.widgets': 'APP_GROUPS' } },
 };
-// The Loop page again, with automatic updates offered, which the published pages do not do yet.
-expected.automatic = { ...expected.loop, automatic: true };
-const source = key => key === 'automatic' ? readFileSync(new URL('bookmarklet-loop.txt', import.meta.url), 'utf8').replace(encodeURIComponent('AUTOMATIC = false'), encodeURIComponent('AUTOMATIC = true')) : readFileSync(new URL(`bookmarklet-${key}.txt`, import.meta.url), 'utf8');
+const source = key => readFileSync(new URL(`bookmarklet-${key}.txt`, import.meta.url), 'utf8');
 const bookmark = key => source(key).replace("'appstoreconnect.apple.com'", "'localhost'").replace(encodeURIComponent("'appstoreconnect.apple.com'"), encodeURIComponent("'localhost'"));
 // The same bookmark as on Apple's developer site: that host becomes this one instead.
 const onDeveloperSite = key => readFileSync(new URL(`bookmarklet-${key}.txt`, import.meta.url), 'utf8').replaceAll(encodeURIComponent("'developer.apple.com'"), encodeURIComponent("'localhost'"));

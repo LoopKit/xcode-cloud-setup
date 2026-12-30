@@ -1,7 +1,7 @@
 // What differs between the apps. form.js, page.html and shortcut.py are shared; {{name}} in them becomes the value here.
 export const apps = {
   loop: {
-    automatic: 'false', // 'true' once LoopWorkspace's main and dev have LOOP_AUTO_UPDATE
+    automatic: 'true',
     onlyPhones: 'true', folder: '', firstTime: 'false', name: 'Loop', fork: 'LoopWorkspace', upstream: 'LoopKit/LoopWorkspace',
     container: 'LoopWorkspace.xcworkspace', scheme: 'LoopWorkspace', minIOS: '17.6', bundle: 'com.${team.wwdr_team_id}.loopkit.Loop',
     variables: '[]',
