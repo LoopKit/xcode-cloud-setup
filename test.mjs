@@ -167,6 +167,7 @@ function page(mark, app) {
         await start(); await use('main'); ok('the branch in use is not offered separately', buttons()[7].hidden && !sees() && !/separately/.test(text()));
         const first = JSON.stringify(flow); await use('dev', '#!/bin/sh'); ok('an old dev branch must be synced first', buttons()[7].hidden && /sync the dev branch/.test(text()) && made().length === 0);
         await use('dev'); ok('offers dev separately, says who would get it now', /same people as main: Me, Family/.test(text()) && buttons()[7].textContent === 'Set up dev separately' && !buttons()[7].hidden && made().length === 0);
+        groups[1].attributes.hasAccessToAllBuilds = true; await click(0); ok('does not suggest sending main to a new group', buttons()[4].hidden && !/do not go to your TestFlight group/.test(text()) && !buttons()[7].hidden && made().length === 0);
         await click(7); ok('nobody is chosen for you', sees() && boxes().length === 3 && !boxes().some(e => e.checked) && made().length === 0 && /Family \(external\)/.test($().innerText));
         await save(); ok('needs a choice', /at least one group/.test(text()) && made().length === 0 && sees());
         tick('g2'); await save(); const w2 = flow2?.start_conditions.scheduled_branch;

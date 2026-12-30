@@ -394,7 +394,9 @@
       empty = FIRST_TIME && !(await findGroup(ready.app)).used;
       if (empty) { testerButton.hidden = false; log('Nobody is in TestFlight for this app yet. Add yourself first, so you get the build.'); }
     } catch (error) { log(`Could not look at TestFlight (${error.message}). If you have no group there yet: ${BY_HAND}`); }
-    if (ready.app && !empty && !ready.second) try {
+    // Someone about to set up a second branch may have made a group for it. Don't suggest sending the first branch's builds there.
+    const other = !save && AUTOMATIC && ['main', 'dev'].includes(ready.branch) && await automatic(ready).catch(() => ''), separate = ready.second || other && other !== ready.branch;
+    if (ready.app && !empty && !separate) try {
       if (save) await connectGroups(ready);
       else if (await sendToGroups(ready, false)) { groupButton.hidden = false; log('Your builds do not go to your TestFlight group by themselves yet. Tap "Send builds to my TestFlight group" first.', '#b00020'); }
       else log('TestFlight: your group gets every build');
