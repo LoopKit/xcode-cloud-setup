@@ -16,5 +16,8 @@ def texts(v):
         for x in v.values(): yield from texts(x)
     elif isinstance(v, list):
         for x in v: yield from texts(x)
+question = flow['WFWorkflowImportQuestions'][0]
+if flow['WFWorkflowActions'][question['ActionIndex']]['WFWorkflowActionIdentifier'] != 'is.workflow.actions.gettext': sys.exit('the username question points at the wrong step: ' + sys.argv[1])
+if flow['WFWorkflowNoInputBehavior']['Name'] != 'WFWorkflowNoInputBehaviorShowError': sys.exit('no message for a run without a web page: ' + sys.argv[1])
 source = sys.stdin.read().strip()
 if not any(source in t for t in texts(flow)): sys.exit('the signed shortcut does not carry this form: ' + sys.argv[1])

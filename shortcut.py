@@ -1,8 +1,9 @@
 # python3 shortcut.py OUTPUT NAME FORK < form: writes the unsigned shortcut for one app. build.mjs runs it.
 # It asks for the username and branch, looks for the build script on GitHub (Apple's page can't), then opens the form with the answer.
-import plistlib, sys, uuid
+import os, plistlib, sys, uuid
 actions, SLOT = [], '\ufffc'
 output, app, fork = sys.argv[1:]
+title = os.path.basename(output).removesuffix('.shortcut')
 def add(kind, name=None, **parameters):
     ident = str(uuid.uuid4()).upper()
     actions.append({'WFWorkflowActionIdentifier': 'is.workflow.actions.' + kind, 'WFWorkflowActionParameters': {'UUID': ident, **parameters}})
@@ -14,9 +15,15 @@ def text(string, *values):  # each %s becomes a value from an earlier action
         ranges['{%d, 1}' % (len(out.encode('utf-16-le')) // 2)] = value
         out += SLOT + part
     return {'Value': {'string': out, 'attachmentsByRange': ranges}, 'WFSerializationType': 'WFTextTokenString'}
-# Shortcuts asks for the name once, when the shortcut is added, and saves it in this first action. If it was left empty, ask every time.
+# iPhone writes its own summary from the steps when the shortcut is added. The file can't hold one, but a comment can guide it.
+add('comment', WFCommentActionText=f"This shortcut sets up Xcode Cloud, so Apple builds {app} for you. Don't run it from the Shortcuts app. "
+    "Run it from Safari: sign in to App Store Connect, tap Share, then choose this shortcut. You can run it again later to start a build or change settings.")
+# Shown when there is no web page, as when it is started in the Shortcuts app.
+NO_PAGE = {'Name': 'WFWorkflowNoInputBehaviorShowError', 'Parameters': {'Error':
+    f'This shortcut works only from Safari. Open appstoreconnect.apple.com in Safari and sign in. Then tap Share and choose {title}. If you are setting up for the first time, follow the guide you got this shortcut from.'}}
+# Shortcuts asks for the name once, when the shortcut is added, and saves it in this action. If it was left empty, ask every time.
 saved = add('gettext', 'Text', WFTextActionText='')
-QUESTION = {'ActionIndex': 0, 'Category': 'Parameter', 'ParameterKey': 'WFTextActionText', 'DefaultValue': '', 'Text': 'Your GitHub username'}
+QUESTION = {'ActionIndex': 1, 'Category': 'Parameter', 'ParameterKey': 'WFTextActionText', 'DefaultValue': '', 'Text': 'Your GitHub username'}
 typed = add('text.match', 'Matches', text=text('%s', saved), WFMatchTextPattern=r'[\w.-][\w./-]*')
 group = str(uuid.uuid4()).upper()
 add('conditional', GroupingIdentifier=group, WFControlFlowMode=0, WFCondition=100,  # 100: has any value
@@ -40,4 +47,4 @@ add('runjavascriptonwebpage', WFJavaScript=start, WFInput={'Value': {'Type': 'Ex
 plistlib.dump({'WFWorkflowMinimumClientVersion': 900, 'WFWorkflowMinimumClientVersionString': '900', 'WFWorkflowClientVersion': '2600.0',
     'WFWorkflowIcon': {'WFWorkflowIconStartColor': 463140863, 'WFWorkflowIconGlyphNumber': 59511}, 'WFWorkflowTypes': ['ActionExtension'],
     'WFWorkflowInputContentItemClasses': ['WFSafariWebPageContentItem'], 'WFWorkflowOutputContentItemClasses': [], 'WFWorkflowImportQuestions': [QUESTION],
-    'WFWorkflowHasShortcutInputVariables': True, 'WFWorkflowActions': actions}, open(output, 'wb'), fmt=plistlib.FMT_BINARY)
+    'WFWorkflowHasShortcutInputVariables': True, 'WFWorkflowNoInputBehavior': NO_PAGE, 'WFWorkflowActions': actions}, open(output, 'wb'), fmt=plistlib.FMT_BINARY)
