@@ -27,6 +27,8 @@ It uses calls that Xcode and the App Store Connect website make but Apple doesn'
 
 Builds go to the internal group and are made for internal testing only, so Apple reviews nothing. If the app has an external group with testers in it, a new setup sends builds there too, and an existing one gets a button for it. Apple allows that only for builds that aren't internal only, and only if the workflow is locked, so the form changes both.
 
+`main` and `dev` can go to different groups. The form adds a second workflow, always with the same ID (`secondID` in `form.js`), that builds only its own branch, with its own weekly schedule and groups. The first workflow isn't changed. With two workflows, **Check** shows who gets the chosen branch and can change that.
+
 ## First-time setup
 
 `docs/new/` (https://loopkit.github.io/xcode-cloud-setup/new/) is the guide for people who have never built Loop. It uses the same shortcut as the main guide, and runs it twice. On developer.apple.com, `identifiers.js` creates the identifiers and App Group that are missing. On App Store Connect, `form.js` sets up Xcode Cloud. If the team has no Loop app, the form says so, warns people who already have Loop, and creates one only when they tap **Create a new app and set up Xcode Cloud**. It also offers to add the person to TestFlight.

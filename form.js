@@ -82,10 +82,10 @@
 
   // TestFlight's "automatic distribution" skips builds from Xcode Cloud, so the workflow itself must send them to the groups.
   // Returns whether anything was missing. Changes the workflow only if `save` is true, and keeps everything else in it.
-  async function sendToGroups({ base, product, app }, save, extra = []) {
-    const groups = [...new Set([...await groupsForBuilds(app), ...extra])];
+  async function sendToGroups(ready, save, extra = []) {
+    const groups = [...new Set([...await groupsForBuilds(ready.app), ...extra])];
     if (!groups.length) throw new Error('there is no TestFlight group to choose');
-    const path = `${base}/products/${product}/workflows-v15/${workflowID(product)}`, content = need((await api('GET', path))?.content, 'workflow');
+    const path = pathOf(ready), content = need((await api('GET', path))?.content, 'workflow');
     const archive = need(content.actions?.find(a => a.action_type === 'archive')?.id, 'archive step'), posts = need(content.post_actions, 'list of steps after a build');
     const mine = posts.find(a => a.type === 'testFlight_internal' && a.deployment_config?.archive_action_id === archive);
     const ids = mine?.deployment_config.testflight_deployment_ids, has = ids?.beta_group_ids || [];
@@ -100,22 +100,55 @@
   // External TestFlight groups that people are in. Without one, builds stay for internal testing only, and Apple reviews nothing.
   const outsideGroups = async app => {
     const groups = (await website('GET', `/iris/v1/betaGroups?filter[app]=${encodeURIComponent(app)}&limit=50`)).data.filter(g => g.id && g.attributes.isInternalGroup === false), used = [];
-    for (const { id, attributes } of groups) if ((await website('GET', `/iris/v1/betaGroups/${id}/betaTesters?limit=1`)).data.length) used.push({ id, name: attributes.name || 'External' });
+    for (const { id, attributes } of groups) if ((await website('GET', `/iris/v1/betaGroups/${id}/betaTesters?limit=1`)).data.length) used.push({ id, name: attributes.name || 'External', outside: true });
     return used;
   };
 
-  // Sends every build to those groups too, after Apple's review, or stops that. Returns whether they get every build.
-  // Such builds can't be "internal testing only", and Apple wants the workflow locked: only Admins and App Managers can change it or start it.
-  async function sendOutside({ base, product, outside }, on) {
-    const path = `${base}/products/${product}/workflows-v15/${workflowID(product)}`, content = need((await api('GET', path))?.content, 'workflow'), ids = outside.map(g => g.id);
-    const archive = need(content.actions?.find(a => a.action_type === 'archive'), 'archive step'), posts = need(content.post_actions, 'list of steps after a build');
-    const mine = posts.find(a => a.type === 'testFlight_external' && a.deployment_config?.archive_action_id === archive.id), to = { beta_tester_ids: [], beta_group_ids: [], ...mine?.deployment_config.testflight_deployment_ids };
-    if (on === undefined) return ids.every(id => to.beta_group_ids.includes(id));
-    to.beta_group_ids = [...to.beta_group_ids.filter(id => !ids.includes(id)), ...(on ? ids : [])];
-    const post = (to.beta_group_ids.length || to.beta_tester_ids.length) && { ...(mine || { id: uuid(), name: 'TestFlight External Testing - iOS', type: 'testFlight_external' }), deployment_config: { ...mine?.deployment_config, archive_action_id: archive.id, testflight_deployment_ids: to } };
-    const actions = content.actions.map(a => a === archive ? { ...a, archive_config: { ...a.archive_config, distribution_type: post ? 'testFlightExternalAndAppStore' : 'testFlightInternalOnly' } } : a);
-    await api('PUT', path, { ...content, locked: post ? true : content.locked, actions, post_actions: [...posts.filter(a => a !== mine), ...(post ? [post] : [])] });
-    return on;
+  // Every group a build can go to: internal ones, and external ones that people are in.
+  const allGroups = async app => [...(await website('GET', `/iris/v1/betaGroups?filter[app]=${encodeURIComponent(app)}&limit=50`)).data.filter(g => g.id && g.attributes.isInternalGroup).map(g => ({ id: g.id, name: g.attributes.name || 'Internal' })),
+    ...await outsideGroups(app)];
+  const sentTo = content => (content.post_actions || []).filter(a => /^testFlight_/.test(a.type)).flatMap(a => a.deployment_config?.testflight_deployment_ids?.beta_group_ids || []);
+
+  // The workflow, sending its builds to the `chosen` ones of `groups`. Groups and testers that are not in `groups` stay as they are.
+  // Builds for external testers can't be "internal testing only", and Apple wants the workflow locked: only Admins and App Managers can change it or start it.
+  function route(content, groups, chosen) {
+    const archive = need(content.actions?.find(a => a.action_type === 'archive'), 'archive step'); let posts = need(content.post_actions, 'list of steps after a build');
+    const step = (type, name, outside) => {
+      const mine = posts.find(a => a.type === type && a.deployment_config?.archive_action_id === archive.id), ids = groups.filter(g => !!g.outside === outside).map(g => g.id);
+      const to = { beta_tester_ids: [], beta_group_ids: [], ...mine?.deployment_config.testflight_deployment_ids };
+      to.beta_group_ids = [...to.beta_group_ids.filter(id => !ids.includes(id)), ...ids.filter(id => chosen.includes(id))];
+      const post = to.beta_group_ids.length + to.beta_tester_ids.length > 0 && { ...(mine || { id: uuid(), name, type }), deployment_config: { ...mine?.deployment_config, archive_action_id: archive.id, testflight_deployment_ids: to } };
+      posts = [...posts.map(a => a === mine ? post : a), ...(mine ? [] : [post])].filter(Boolean);
+      return !!post;
+    };
+    step('testFlight_internal', 'TestFlight Internal Testing - iOS', false);
+    const outside = step('testFlight_external', 'TestFlight External Testing - iOS', true);
+    return { ...content, locked: outside ? true : content.locked, post_actions: posts,
+      actions: content.actions.map(a => a === archive ? { ...a, archive_config: { ...a.archive_config, distribution_type: outside ? 'testFlightExternalAndAppStore' : 'testFlightInternalOnly' } } : a) };
+  }
+  async function chooseGroups(ready, groups, chosen) {
+    const path = pathOf(ready), content = need((await api('GET', path))?.content, 'workflow');
+    await api('PUT', path, route(content, groups, chosen));
+  }
+
+  // Sends every build to the external groups too, after Apple's review, or stops that. Returns whether they get every build.
+  async function sendOutside(ready, on) {
+    if (on !== undefined) { await chooseGroups(ready, ready.outside, on ? ready.outside.map(g => g.id) : []); return on; }
+    const has = sentTo(need((await api('GET', pathOf(ready)))?.content, 'workflow'));
+    return ready.outside.every(g => has.includes(g.id));
+  }
+
+  // A second workflow, so main and dev can go to different people, each with its own weekly build. It starts as a copy of the first one's build step,
+  // and builds only its own branch. The first one is not changed.
+  const only = branch => ({ kind: 'branch', is_all_match: false, patterns: [{ pattern: branch, is_prefix: false }] });
+  async function addSecond(ready, groups, chosen) {
+    const { base, product, branch } = ready, first = need((await api('GET', pathOf({ base, product })))?.content, 'workflow');
+    const archive = need(first.actions?.find(a => a.action_type === 'archive'), 'archive step');
+    const content = route({ ...first, name: `TestFlight ${branch}`, description: '', disabled: false, locked: false, actions: [{ ...archive, id: uuid() }], post_actions: [],
+      start_conditions: { manual: { branch: { branch: only(branch) } } },
+      environment_variables: (first.environment_variables || []).filter(v => v.name !== LATEST && v.value?.plaintext !== undefined).map(v => ({ ...v, id: uuid() })) }, groups, chosen);
+    await api('PUT', pathOf({ base, product, flow: secondID(product) }), content);
+    Object.assign(ready, { flow: secondID(product), second: branch });
   }
 
   // Xcode Cloud counts by itself and doesn't see GitHub's builds, and TestFlight refuses a number it has seen. Only ever raises the number.
@@ -130,15 +163,15 @@
   // Automatic updates are a weekly schedule, and a variable that makes every build of the workflow use LoopKit's latest code.
   // Returns the branch they are on for, or ''. With `on`, turns them on for the plan's branch or off, and keeps the rest of the workflow.
   const LATEST = 'LOOP_AUTO_UPDATE';
-  async function automatic({ base, product, branch }, on) {
-    const path = `${base}/products/${product}/workflows-v15/${workflowID(product)}`, content = need((await api('GET', path))?.content, 'workflow');
+  async function automatic(ready, on) {
+    const { base, branch } = ready, path = pathOf(ready), content = need((await api('GET', path))?.content, 'workflow');
     const all = need(content.environment_variables, 'list of variables'), { scheduled_branch: weekly, ...starts } = need(content.start_conditions, 'start conditions');
     const others = all.filter(v => v.name !== LATEST), ours = others.length < all.length, now = ours && weekly ? weekly.source?.patterns?.[0]?.pattern || '' : '';
     if (on === undefined) return now;
     if (weekly && !ours) throw new Error('this workflow already has a schedule that this form did not set up');
     if (on) {
       const timezone = need((await api('GET', `${base}/configuration-options-v9`))?.default_timezone, 'time zone');
-      starts.scheduled_branch = { source: { kind: 'branch', is_all_match: false, patterns: [{ pattern: branch, is_prefix: false }] }, schedule: { frequency: 'weekly', schedule: { days: ['sunday'], hour: 3, minute: 0, timezone } } };
+      starts.scheduled_branch = { source: only(branch), schedule: { frequency: 'weekly', schedule: { days: ['sunday'], hour: 3, minute: 0, timezone } } };
       others.push({ id: uuid(), name: LATEST, value: { plaintext: '1' } });
     }
     await api('PUT', path, { ...content, start_conditions: starts, environment_variables: others });
@@ -197,8 +230,11 @@
 
   const workflowID = product => product.slice(0, -1) + (product.endsWith('0') ? 1 : 0); // the same ID every time, so a second run finds it
 
+  const secondID = product => product.slice(0, -1) + (product.endsWith('2') ? 3 : 2);
+  const pathOf = ({ base, product, flow }) => `${base}/products/${product}/workflows-v15/${flow || workflowID(product)}`;
+
   // Starts a build of the branch. It goes to TestFlight when it succeeds.
-  const startBuild = ({ base, product, branch }) => api('PUT', `${base}/products/${product}/builds/${uuid()}`, { workflowID: workflowID(product), branchName: branch, clean: true });
+  const startBuild = ({ base, product, branch, flow }) => api('PUT', `${base}/products/${product}/builds/${uuid()}`, { workflowID: flow || workflowID(product), branchName: branch, clean: true });
 
   // Looks everything up and creates nothing. `madeProduct` is a product this page created before a later step failed.
   async function check({ team, repo, branch, lastBuild, appName, company }, log, madeProduct) {
@@ -233,7 +269,11 @@
       if (!flow) throw new Error('This app already has Xcode Cloud, set up some other way. Nothing was changed.');
       // A run that stopped after linking the app leaves the first version of the workflow, which sends nothing to TestFlight.
       const text = JSON.stringify(flow), halfway = /"action_type":"build"/i.test(text) && !/"action_type":"archive"/i.test(text);
-      if (!halfway) return { ready: true, base, repo, bundle, branch, hasScript, product };
+      if (!halfway) {
+        const other = AUTOMATIC && (await api('GET', pathOf({ base, product, flow: secondID(product) }), undefined, true))?.content;
+        const second = other ? need(other.start_conditions?.manual?.branch?.branch?.patterns?.[0]?.pattern, 'branch for the second workflow') : '';
+        return { ready: true, base, repo, bundle, branch, hasScript, product, second, flow: second === branch ? secondID(product) : undefined };
+      }
       log('Xcode Cloud: setup stopped halfway last time, and will continue');
     } else if (madeProduct?.bundle === bundle && madeProduct.repo === repo) product = madeProduct.id;
     else product = items.find(p => p.name === NAME && !p.app_id)?.id; // left by a run that stopped before linking
@@ -326,21 +366,22 @@
   const testerButton = el('button', BUTTON, { textContent: 'Add me to TestFlight', hidden: true });
   const checkButton = el('button', BUTTON, { textContent: 'Check' }), goButton = el('button', BUTTON + ';background:#1a7f37', { textContent: 'Set up Xcode Cloud', hidden: true }), buildButton = el('button', BUTTON + ';background:#1a7f37', { textContent: 'Start a build', hidden: true });
   const groupButton = el('button', BUTTON, { textContent: 'Send builds to my TestFlight group', hidden: true });
-  const automaticButton = el('button', BUTTON, { hidden: true }), outsideButton = el('button', BUTTON, { hidden: true });
+  const automaticButton = el('button', BUTTON, { hidden: true }), outsideButton = el('button', BUTTON, { hidden: true }), separateButton = el('button', BUTTON, { hidden: true });
+  const saveButton = el('button', BUTTON + ';background:#1a7f37', {}), choices = el('div', ''), picker = el('div', 'margin-top:12px', { hidden: true }, choices, saveButton);
   const close = el('button', BUTTON + ';background:#666', { textContent: 'Close' }), output = el('div', 'font:15px/1.5 system-ui;overflow-wrap:anywhere', { ariaLive: 'polite' });
   const panel = el('div', 'position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#fff;color:#111;color-scheme:light;padding:20px 16px 40px', { id: 'loop-xcc' },
     el('div', 'max-width:520px;margin:0 auto', {},
       el('h2', 'font:700 22px system-ui;margin:0 0 8px;color:#111', { textContent: 'Set up Xcode Cloud for {{name}}' }),
       el('p', 'font:15px/1.4 system-ui;margin:0 0 16px', { textContent: 'Check looks everything up and creates nothing.' }),
       field('Team', team), field('GitHub username', repo), field('Branch', branch), lastField, nameField, companyField,
-      checkButton, goButton, testerButton, buildButton, groupButton, automaticButton, outsideButton, close, output));
+      checkButton, goButton, testerButton, buildButton, groupButton, automaticButton, outsideButton, separateButton, close, output, picker));
   document.body.append(panel);
   frame = el('iframe', 'display:none', { title: 'requests' }); panel.append(frame);
 
   const log = (text, color = '#111', href) => output.append(el('div', `color:${color}`, {}, href ? el('a', 'font-weight:600;color:inherit', { href, target: '_blank', rel: 'noopener', textContent: text }) : text));
   let teams = [], plan = null, made = null, busy = false;
-  const lock = on => { busy = on; for (const e of [team, repo, branch, last, appName, company, checkButton, goButton, testerButton, buildButton, groupButton, automaticButton, outsideButton, close]) e.disabled = on; };
-  const reset = () => { plan = null; goButton.hidden = buildButton.hidden = testerButton.hidden = groupButton.hidden = automaticButton.hidden = outsideButton.hidden = true; };
+  const lock = on => { busy = on; for (const e of [team, repo, branch, last, appName, company, checkButton, goButton, testerButton, buildButton, groupButton, automaticButton, outsideButton, separateButton, saveButton, close, ...choices.querySelectorAll('input')]) e.disabled = on; };
+  const reset = () => { plan = null; goButton.hidden = buildButton.hidden = testerButton.hidden = groupButton.hidden = automaticButton.hidden = outsideButton.hidden = separateButton.hidden = picker.hidden = true; };
   const BY_HAND = 'Add yourself by hand: close this form, open your app, choose TestFlight, then tap + next to Internal Testing.';
   const GROUP_BY_HAND = 'After each build, open your app in App Store Connect, choose TestFlight, open your group under Internal Testing, and add the build there.';
   const connectGroups = async (ready, extra) => { await sendToGroups(ready, true, extra); log('TestFlight: your group gets every build', '#1a7f37'); };
@@ -353,7 +394,7 @@
       empty = FIRST_TIME && !(await findGroup(ready.app)).used;
       if (empty) { testerButton.hidden = false; log('Nobody is in TestFlight for this app yet. Add yourself first, so you get the build.'); }
     } catch (error) { log(`Could not look at TestFlight (${error.message}). If you have no group there yet: ${BY_HAND}`); }
-    if (ready.app && !empty) try {
+    if (ready.app && !empty && !ready.second) try {
       if (save) await connectGroups(ready);
       else if (await sendToGroups(ready, false)) { groupButton.hidden = false; log('Your builds do not go to your TestFlight group by themselves yet. Tap "Send builds to my TestFlight group" first.', '#b00020'); }
       else log('TestFlight: your group gets every build');
@@ -370,13 +411,13 @@
     catch (error) { log(`Could not turn off Mac and Vision Pro (${error.message}). You can ignore this.`); }
   };
   const canUpdate = plan => AUTOMATIC && ['main', 'dev'].includes(plan.branch) && plan.hasScript && given.script.includes(LATEST);
-  const SHARED = 'Each one is a new version for every phone that uses your TestFlight. To choose when each phone installs it, turn off Automatic Updates for {{name}} in TestFlight on that phone.';
+  const shared = ready => ready.second ? `Each one is a new version for every phone in the groups that get ${ready.branch}. To choose when a phone installs it, turn off Automatic Updates for {{name}} in TestFlight on that phone.` : 'Each one is a new version for every phone that uses your TestFlight. To choose when each phone installs it, turn off Automatic Updates for {{name}} in TestFlight on that phone.';
   // A new setup gets automatic updates. For one that exists, people choose.
   const offerAutomatic = async (ready, isNew) => {
     if (!AUTOMATIC) return;
     try {
       ready.automatic = await automatic(ready);
-      if (isNew && !ready.automatic && canUpdate(ready)) { ready.automatic = await automatic(ready, true); log(SHARED); }
+      if (isNew && !ready.automatic && canUpdate(ready)) { ready.automatic = await automatic(ready, true); log(shared(ready)); }
       if (ready.automatic) log(`Automatic updates: on. Every build uses LoopKit's latest ${ready.automatic}, and one starts every Sunday.`);
       else if (!['main', 'dev'].includes(ready.branch)) return;
       else if (!ready.hasScript) { log('Automatic updates: off. To turn them on, open this form with the shortcut, so it can check your fork.'); return; }
@@ -398,6 +439,36 @@
       outsideButton.textContent = ready.sendsOutside ? 'Stop sending builds to external testers' : 'Send builds to my external testers too'; outsideButton.hidden = false;
     } catch (error) { log(`Could not ${isNew ? 'send builds to' : 'look up'} your external testers (${error.message}). Your internal testers are not affected.${isNew ? ' Tap Check to try again.' : ''}`); }
   };
+  // With two workflows, or while adding the second, people choose who gets each branch. Nothing is chosen for them.
+  const pick = (ready, groups, chosen, button) => {
+    choices.replaceChildren(el('div', 'font:600 16px system-ui', { textContent: `Who gets ${ready.branch}?` }), ...groups.map(g => el('label', 'display:block;font:16px system-ui;padding:8px 0', {},
+      el('input', 'width:20px;height:20px;margin:0 10px 0 0;vertical-align:middle', { type: 'checkbox', value: g.id, checked: chosen.includes(g.id) }), `${g.name} (${g.outside ? 'external' : 'internal'})`)));
+    ready.groups = groups; saveButton.textContent = button; picker.hidden = false;
+  };
+  const picked = () => [...choices.querySelectorAll('input:checked')].map(e => e.value);
+  // Who gets the other branch, and who gets both.
+  const compare = async (ready, groups, chosen) => {
+    const { base, product } = ready, other = ready.flow ? undefined : secondID(product), has = sentTo(need((await api('GET', pathOf({ base, product, flow: other })))?.content, 'workflow'));
+    const name = ready.flow ? 'your other workflow' : ready.second, theirs = groups.filter(g => has.includes(g.id)), both = theirs.filter(g => chosen.includes(g.id));
+    log(`Builds from ${name} go to: ${named(theirs) || 'nobody'}.`);
+    if (both.length) log(`${named(both)} ${both.length > 1 ? 'get' : 'gets'} both. A phone can have only one {{name}}, and TestFlight can switch it to the higher version by itself.`, '#b00020');
+  };
+  const offerSeparate = async ready => {
+    if (!AUTOMATIC || !ready.app) return;
+    try {
+      const groups = await allGroups(ready.app);
+      if (ready.second) {
+        const chosen = sentTo(need((await api('GET', pathOf(ready)))?.content, 'workflow'));
+        await compare(ready, groups, chosen); pick(ready, groups, chosen, 'Save'); return;
+      }
+      if (!['main', 'dev'].includes(ready.branch) || !ready.automatic || ready.automatic === ready.branch) return;
+      const has = sentTo(need((await api('GET', pathOf(ready)))?.content, 'workflow'));
+      log(`If you start a ${ready.branch} build now, it goes to the same people as ${ready.automatic}: ${named(groups.filter(g => has.includes(g.id))) || 'nobody'}.`, '#b00020');
+      if (!canUpdate(ready)) { log(`${ready.branch} can have its own weekly build, for different people. To set that up, sync the ${ready.branch} branch of your fork, then run the shortcut again.`); return; }
+      log(`To give ${ready.branch} its own weekly build, for the people you choose, tap "Set up ${ready.branch} separately". Your ${ready.automatic} builds stay as they are.`);
+      separateButton.textContent = `Set up ${ready.branch} separately`; separateButton.hidden = false;
+    } catch (error) { log(`Could not look up who gets which builds (${error.message}). Nothing was changed.`, '#b00020'); }
+  };
   for (const e of [team, repo, branch, last, appName, company]) e.addEventListener('input', reset);
   const run = async work => {
     if (busy) return; lock(true); output.replaceChildren();
@@ -415,7 +486,7 @@
     reset();
     if (!teams[team.value]) throw new Error('Choose a team.');
     plan = await check({ team: teams[team.value], repo: repo.value.trim().replace(/^@?([\w.-]+)$/, '$1/{{fork}}'), branch: branch.value.trim(), lastBuild: last.value.trim(), appName: appName.value.trim(), company: company.value.trim() }, log, made);
-    if (plan.ready) { log('Xcode Cloud is already set up.', '#1a7f37'); await offerBuild(plan); await offerAutomatic(plan); await offerOutside(plan); return; }
+    if (plan.ready) { log('Xcode Cloud is already set up.', '#1a7f37'); await offerBuild(plan); await offerAutomatic(plan); if (!plan.second) await offerOutside(plan); await offerSeparate(plan); return; }
     log('Everything needed is there. Nothing has been created yet.', '#1a7f37');
     if (canUpdate(plan)) log(`Automatic updates will be on: Apple builds LoopKit's latest ${plan.branch} every Sunday, without changing your fork. You can turn them off after setup.`);
     if (!plan.newApp) try {
@@ -454,7 +525,7 @@
     if (!current.automatic) await raiseNumber(current, log);
     if (await automatic(current, !current.automatic)) {
       log(`Automatic updates are on. Apple builds LoopKit's latest ${current.branch} every Sunday. Builds you start by hand use it too.`, '#1a7f37');
-      log(SHARED); await offerOnlyPhones(current);
+      log(shared(current)); await offerOnlyPhones(current);
     } else log('Automatic updates are off. Builds now use your fork as it is, which may be older than the {{name}} you are running. Sync your fork before you start a build.', '#1a7f37');
     plan = current; buildButton.hidden = false;
   });
@@ -462,6 +533,28 @@
     const current = plan; reset(); if (!current?.ready) return;
     if (await sendOutside(current, !current.sendsOutside)) log(`New builds also go to your external testers (${named(current.outside)}). ${REVIEW}`, '#1a7f37');
     else log('New builds go to internal testers only.', '#1a7f37');
+    plan = current; buildButton.hidden = false;
+  });
+  separateButton.onclick = () => run(async () => {
+    const current = plan; reset(); if (!current?.ready) return;
+    const groups = await allGroups(current.app);
+    log(`Choose who gets ${current.branch}. Nothing is created until you tap the green button.`);
+    log('To give it to different people, they need their own TestFlight group. You can add one in App Store Connect: open your app, choose TestFlight, and tap + next to Internal Testing or External Testing. Then check again.');
+    if (groups.some(g => g.outside)) log(REVIEW);
+    plan = current; pick(current, groups, [], `Create the ${current.branch} setup`);
+  });
+  saveButton.onclick = () => run(async () => {
+    const current = plan, chosen = picked(); if (!current?.ready) return;
+    if (!chosen.length) { log(`Choose at least one group for ${current.branch}.`, '#b00020'); return; }
+    reset();
+    if (current.second) await chooseGroups(current, current.groups, chosen);
+    else {
+      await raiseNumber(current, log); await addSecond(current, current.groups, chosen); log(`Workflow: created for ${current.branch}`);
+      current.automatic = await automatic(current, true); log(`Automatic updates: on. Apple builds LoopKit's latest ${current.branch} every Sunday.`); log(shared(current));
+    }
+    log(`New ${current.branch} builds go to: ${named(current.groups.filter(g => chosen.includes(g.id)))}.`, '#1a7f37');
+    if (current.groups.some(g => g.outside && chosen.includes(g.id))) log(REVIEW);
+    await compare(current, current.groups, chosen);
     plan = current; buildButton.hidden = false;
   });
   close.onclick = () => panel.remove();

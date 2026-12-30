@@ -19,7 +19,7 @@ const bookmark = key => source(key).replace("'appstoreconnect.apple.com'", "'loc
 // The same bookmark as on Apple's developer site: that host becomes this one instead.
 const onDeveloperSite = key => readFileSync(new URL(`bookmarklet-${key}.txt`, import.meta.url), 'utf8').replaceAll(encodeURIComponent("'developer.apple.com'"), encodeURIComponent("'localhost'"));
 function page(mark, app) {
-  const calls = []; let mode = 'ok', failOnce = null, product = null, group = false, appMade = false, flow = {}, tester = false, unlisted = 0, groups = null, counter = 58, mac = true, vision = true, refuse = false;
+  const calls = []; let mode = 'ok', failOnce = null, product = null, group = false, appMade = false, flow = {}, flow2 = null, tester = false, unlisted = 0, groups = null, counter = 58, mac = true, vision = true, refuse = false;
   const T = '/ci/api/teams/t1', reply = (s, b) => new Response(b === undefined ? '' : JSON.stringify(b), { status: s });
   const real = window.fetch;
   // The page's own fetch hangs, as on Apple's page; the form must use the frame's.
@@ -62,6 +62,7 @@ function page(mark, app) {
     if (p === '/onboard-target') { product = {}; return reply(200, { onboard_result: { target_id: 'abc-0' } }); }
     if (p.endsWith('/repos-v2')) return reply(200, { primary_repos: [{ repo: { id: 'r1' } }] });
     if (p === '/configuration-options-v9') return reply(200, { default_xcode_version: 'x', default_macos_version: 'm', default_timezone: { id: 'UTC' } });
+    if (/\/workflows-v15\/.*2$/.test(p)) { if (m === 'PUT') flow2 = body; return flow2 ? reply(200, m === 'PUT' ? undefined : { content: flow2 }) : reply(404); }
     if (m === 'GET' && p.includes('/workflows-v15/')) return mode === 'otherflow' ? reply(404) : reply(200, mode === 'halfway' && !flow.actions ? { content: { actions: [{ action_type: 'build' }] } } : { id: 'w', metadata: {}, content: flow });
     if (m === 'PUT' && p.includes('/workflows-v15/')) { flow = body; return reply(200); }
     if (m === 'GET' && p.endsWith('/next-build-number')) return reply(200, { next_build_number: counter });
@@ -80,7 +81,7 @@ function page(mark, app) {
   // A workflow made before the form connected TestFlight groups, with settings the form does not know.
   const old = () => ({ name: 'TestFlight', actions: [{ id: 'a1', action_type: 'archive' }], post_actions: [], start_conditions: { manual: {} }, environment_variables: [{ id: 'v' }], future: { x: 1 } });
   const G = (id, all = true, inside = true) => ({ id, attributes: { isInternalGroup: inside, hasAccessToAllBuilds: all } }), sent = () => flow.post_actions?.[0]?.deployment_config?.testflight_deployment_ids?.beta_group_ids?.join();
-  const scenario = async m => { mode = m; calls.length = 0; product = null; group = appMade = tester = false; groups = null; flow = m === 'exists' ? old() : {}; failOnce = null; $()?.remove(); await open(); };
+  const scenario = async m => { mode = m; calls.length = 0; product = null; group = appMade = tester = false; groups = null; flow2 = null; flow = m === 'exists' ? old() : {}; failOnce = null; $()?.remove(); await open(); };
   (async () => {
     try {
       await scenario('ok'); fill(); await click(0);
@@ -158,6 +159,32 @@ function page(mark, app) {
       flow.post_actions.push({ id: 'n', type: 'notify' }); await click(6); ok('then sends them, keeps the rest', made().length === 1 && out1().deployment_config.testflight_deployment_ids.beta_group_ids.join() === 'x1' && flow.post_actions.length === 3 && sent() === 'g1' && flow.future.x === 1 && flow.environment_variables[0].id === 'v' && !/scheduled/.test(was1));
       calls.length = 0; await click(0); ok('sees that they get builds', /\(Family\): get every build too/.test(text()) && /^Stop/.test(buttons()[6].textContent) && made().length === 0);
       out1().deployment_config.testflight_deployment_ids.beta_tester_ids = ['own']; await click(6); ok("keeps external testers the form didn't add", out1()?.deployment_config.testflight_deployment_ids.beta_tester_ids.join() === 'own' && !out1().deployment_config.testflight_deployment_ids.beta_group_ids.length && kind() === 'testFlightExternalAndAppStore');
+      if (app.automatic) {
+        const NAMED = (id, name, inside = true) => ({ id, attributes: { name, isInternalGroup: inside, hasAccessToAllBuilds: id === 'g1' } }), three = () => [NAMED('g1', 'Me'), NAMED('g2', 'Test phone'), NAMED('x1', 'Family', false)];
+        const to = f => f.post_actions.flatMap(a => a.deployment_config.testflight_deployment_ids.beta_group_ids).sort().join(), boxes = () => [...$().querySelectorAll('input[type=checkbox]')], tick = (...ids) => boxes().forEach(e => { e.checked = ids.includes(e.value); }), save = () => click(buttons().length - 1), sees = () => boxes().length && boxes()[0].getClientRects().length > 0;
+        const use = async (b, script = NEW) => { window.SHORTCUT = { name: 'me', branch: b, script }; $()?.remove(); await open(); calls.length = 0; await click(0); };
+        const start = async () => { window.SHORTCUT = { name: 'me', branch: 'main', script: NEW }; await scenario('ok'); tester = true; groups = three(); await click(0); await click(1); flow.environment_variables.push({ id: 's', name: 'SECRET', value: { redacted: 1 } }, { id: 'k', name: 'KEEP', value: { plaintext: 'y' } }); };
+        await start(); await use('main'); ok('the branch in use is not offered separately', buttons()[7].hidden && !sees() && !/separately/.test(text()));
+        const first = JSON.stringify(flow); await use('dev', '#!/bin/sh'); ok('an old dev branch must be synced first', buttons()[7].hidden && /sync the dev branch/.test(text()) && made().length === 0);
+        await use('dev'); ok('offers dev separately, says who would get it now', /same people as main: Me, Family/.test(text()) && buttons()[7].textContent === 'Set up dev separately' && !buttons()[7].hidden && made().length === 0);
+        await click(7); ok('nobody is chosen for you', sees() && boxes().length === 3 && !boxes().some(e => e.checked) && made().length === 0 && /Family \(external\)/.test($().innerText));
+        await save(); ok('needs a choice', /at least one group/.test(text()) && made().length === 0 && sees());
+        tick('g2'); await save(); const w2 = flow2?.start_conditions.scheduled_branch;
+        ok('dev goes only to the chosen group', to(flow2) === 'g2' && flow2.actions[0].archive_config.distribution_type === 'testFlightInternalOnly' && !flow2.locked && !flow2.post_actions.some(a => a.type === 'testFlight_external') && flow2.post_actions[0].deployment_config.archive_action_id === flow2.actions[0].id && flow2.actions[0].id !== flow.actions[0].id);
+        ok('dev has its own weekly build', w2.source.patterns[0].pattern === 'dev' && w2.schedule.schedule.days.join() === 'sunday' && flow2.name === 'TestFlight dev' && flow2.start_conditions.manual.branch.branch.patterns[0].pattern === 'dev' && !flow2.start_conditions.manual.branch.branch.is_all_match);
+        ok('copies plain variables only', flow2.environment_variables.map(v => v.name).sort().join() === 'KEEP,LOOP_AUTO_UPDATE' && !flow2.environment_variables.some(v => v.id === 'k'));
+        ok('main is not changed', JSON.stringify(flow) === first && !made().some(c => /workflows-v15\/p0/.test(c.p)) && /other workflow go to: Me, Family/.test(text()) && !/both/.test(text()));
+        calls.length = 0; await click(3); ok('starts dev in its own workflow', made().length === 1 && made()[0].body.workflowID === 'p2' && made()[0].body.branchName === 'dev');
+        await use('dev'); ok('check shows who gets dev', sees() && boxes().filter(e => e.checked).map(e => e.value).join() === 'g2' && /latest dev/.test(text()) && made().length === 0 && buttons()[4].hidden && buttons()[6].hidden && buttons()[7].hidden);
+        await use('main'); ok('check shows who gets main', boxes().filter(e => e.checked).map(e => e.value).join() === 'g1,x1' && /from dev go to: Test phone/.test(text()) && made().length === 0);
+        tick('x1'); const dev = JSON.stringify(flow2); await save(); ok('main can go to external testers only', to(flow) === 'x1' && flow.locked === true && flow.actions[0].archive_config.distribution_type === 'testFlightExternalAndAppStore' && JSON.stringify(flow2) === dev && flow.environment_variables.length === 3);
+        calls.length = 0; await click(3); ok('starts main in the first workflow', made()[0].body.workflowID === 'p0' && made()[0].body.branchName === 'main');
+        await use('dev'); tick('g2', 'x1'); await save(); ok('warns about a group that gets both', /Family gets both/.test(text()) && to(flow2) === 'g2,x1' && flow2.locked === true);
+        await use('dev'); await click(5); ok('dev alone can stop weekly builds', !flow2.start_conditions.scheduled_branch && !!flow.start_conditions.scheduled_branch);
+        await start(); await use('dev'); await click(7); tick('g2'); failOnce = 'configuration-options'; await save(); const half = /Stopped.*HTTP 500/.test(text()); await use('dev'); await click(5); ok('continues if the schedule fails', half && to(flow2) === 'g2' && flow2.start_conditions.scheduled_branch.source.patterns[0].pattern === 'dev');
+        await start(); await use('dev'); await click(7); tick('g2'); failOnce = 'workflows-v15/p2'; await save(); ok('a refused workflow changes nothing', /Stopped.*HTTP 500/.test(text()) && !flow2 && !buttons()[0].disabled);
+        delete window.SHORTCUT;
+      }
       const macVision = { iosBuildsAvailableForAppleSiliconMac: true, iosBuildsAvailableForAppleVision: true }, phone = async () => { mac = vision = true; await scenario('ok'); tester = true; groups = [G('g1'), G('g2', false)]; Object.assign(groups[0].attributes, macVision); fill(); await click(0); };
       await phone(); ok('check leaves Mac and Vision Pro alone', turned().length === 0); await click(1); const g = groups[0].attributes;
       if (app.onlyPhones) {
