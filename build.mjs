@@ -7,11 +7,13 @@ const here = p => new URL(p, import.meta.url), read = p => readFileSync(here(p),
 const wanted = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(apps);
 for (const key of wanted) {
   const app = apps[key]; if (!app) throw new Error('no app called ' + key);
+  app.shortcut ||= `Set Up ${app.name} Builds`; app.shortcutLink = (app.shortcutFolder || '') + encodeURIComponent(app.shortcut + '.shortcut');
   const source = (app.identifiers ? fill(read('identifiers.js'), app) + '\n' : '') + fill(read('form.js'), app), out = 'docs/' + app.folder; mkdirSync(here(out), { recursive: true });
   const mark = 'javascript:' + encodeURIComponent(source + ';void 0');
   writeFileSync(here(out + 'index.html'), fill(read(app.page || 'page.html'), app).replace('BOOKMARK_TEXT', () => mark));
   writeFileSync(here(`bookmarklet-${key}.txt`), mark);
-  const name = `${app.shortcut || `Set Up ${app.name} Builds`}.shortcut`, raw = `${mkdtempSync(tmpdir() + '/xcode-cloud-shortcut-')}/${name}`; // its own folder: two builds at once must not mix
+  if (app.shortcutFolder) { console.log('built', out, 'with the shortcut from', app.shortcutFolder); continue; }
+  const name = `${app.shortcut}.shortcut`, raw = `${mkdtempSync(tmpdir() + '/xcode-cloud-shortcut-')}/${name}`; // its own folder: two builds at once must not mix
   const setting = /const LATEST = '(\w+)'/.exec(source)?.[1], pattern = /WFMatchTextPattern='([^']+)'/.exec(read('shortcut.py'))?.[1];
   if (!setting || !pattern?.split('|').includes(setting)) throw new Error('the shortcut does not tell the form whether the build script has automatic updates');
   execFileSync('python3', ['-I', here('shortcut.py').pathname, raw, app.name, app.fork], { input: source });

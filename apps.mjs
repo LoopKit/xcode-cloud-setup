@@ -2,15 +2,26 @@
 export const apps = {
   loop: {
     automatic: 'true',
-    onlyPhones: 'true', folder: '', firstTime: 'false', name: 'Loop', fork: 'LoopWorkspace', upstream: 'LoopKit/LoopWorkspace',
+    onlyPhones: 'true', folder: '', firstTime: 'true', name: 'Loop', fork: 'LoopWorkspace', upstream: 'LoopKit/LoopWorkspace',
     container: 'LoopWorkspace.xcworkspace', scheme: 'LoopWorkspace', minIOS: '17.6', bundle: 'com.${team.wwdr_team_id}.loopkit.Loop',
     variables: '[]',
-    noScript: 'Make sure the username and branch are right. If they are, sync your fork.',
+    noScript: 'Make sure you have forked LoopWorkspace, and that the username and branch are right. If they are, sync your fork.',
     buildTime: 'It takes 15 to 40 minutes, then appears in TestFlight.',
     notice: '',
     pageNoScript: 'sync your fork as in step 1, then run the shortcut again.',
     pageBuildTime: 'After 15 to 40 minutes, Loop appears in TestFlight.',
     githubBuild: 'Then turn off your GitHub build, which can run by itself on Sundays.',
+    groupName: 'Loop App Group', group: 'group.com.${team}.loopkit.LoopGroup', identifierPrefix: 'com.${team}.loopkit.Loop',
+    // The same as the "identifiers" lane in LoopWorkspace's Fastfile, plus Time Sensitive Notifications, which LoopDocs has people add by hand.
+    identifiers: JSON.stringify([
+      { name: 'Loop', suffix: '', capabilities: ['APP_GROUPS', 'HEALTHKIT', 'PUSH_NOTIFICATIONS', 'SIRIKIT', 'NFC_TAG_READING', 'USERNOTIFICATIONS_TIMESENSITIVE'] },
+      { name: 'Loop Intent Extension', suffix: '.Loop-Intent-Extension', capabilities: ['APP_GROUPS'] },
+      { name: 'Loop Status Extension', suffix: '.statuswidget', capabilities: ['APP_GROUPS'] },
+      { name: 'WatchApp', suffix: '.LoopWatch', capabilities: [] },
+      { name: 'WatchApp Extension', suffix: '.LoopWatch.watchkitextension', capabilities: ['HEALTHKIT', 'SIRIKIT'] },
+      { name: 'Loop Widget Extension', suffix: '.LoopWidgetExtension', capabilities: ['APP_GROUPS'] },
+    ]),
+    capabilityNames: JSON.stringify({ APP_GROUPS: 'the App Group', HEALTHKIT: 'HealthKit', PUSH_NOTIFICATIONS: 'Push Notifications', SIRIKIT: 'Siri', NFC_TAG_READING: 'NFC', USERNOTIFICATIONS_TIMESENSITIVE: 'Time Sensitive Notifications' }),
     otherApp: 'Do you use Trio? See <a href="trio/">Build Trio with Xcode Cloud</a>.',
   },
   trio: {
@@ -31,23 +42,11 @@ export const apps = {
     otherApp: 'Do you use Loop? See <a href="../">Build Loop with Xcode Cloud</a>.',
   },
 };
-// Loop for people who have never built it: identifiers.js runs first, on Apple's developer site.
+// The guide for people who have never built Loop. It uses the same shortcut as the main guide, and runs it on Apple's developer site first, where identifiers.js does its part.
 apps.new = {
-  ...apps.loop, folder: 'new/', page: 'page-new.html', shortcut: 'Set Up New Loop', firstTime: 'true', firstTitle: 'Build Loop for the first time',
+  ...apps.loop, folder: 'new/', page: 'page-new.html', shortcut: 'Set Up Loop Builds', shortcutFolder: '../', firstTitle: 'Build Loop for the first time',
   firstWho: '<p><b>This is for you if</b> you have never built Loop. If Loop is already in your TestFlight, use <a href="../">the other guide</a>.</p>',
   firstBefore: '<p><b>Before you start using Loop</b>, read <a href="https://loopkit.github.io/loopdocs/">LoopDocs</a>, and have another way to manage your diabetes ready.</p>',
-  noScript: 'Make sure the username and branch are right, and that you have forked LoopWorkspace.',
-  groupName: 'Loop App Group', group: 'group.com.${team}.loopkit.LoopGroup', identifierPrefix: 'com.${team}.loopkit.Loop',
-  // The same as the "identifiers" lane in LoopWorkspace's Fastfile, plus Time Sensitive Notifications, which LoopDocs has people add by hand.
-  identifiers: JSON.stringify([
-    { name: 'Loop', suffix: '', capabilities: ['APP_GROUPS', 'HEALTHKIT', 'PUSH_NOTIFICATIONS', 'SIRIKIT', 'NFC_TAG_READING', 'USERNOTIFICATIONS_TIMESENSITIVE'] },
-    { name: 'Loop Intent Extension', suffix: '.Loop-Intent-Extension', capabilities: ['APP_GROUPS'] },
-    { name: 'Loop Status Extension', suffix: '.statuswidget', capabilities: ['APP_GROUPS'] },
-    { name: 'WatchApp', suffix: '.LoopWatch', capabilities: [] },
-    { name: 'WatchApp Extension', suffix: '.LoopWatch.watchkitextension', capabilities: ['HEALTHKIT', 'SIRIKIT'] },
-    { name: 'Loop Widget Extension', suffix: '.LoopWidgetExtension', capabilities: ['APP_GROUPS'] },
-  ]),
-  capabilityNames: JSON.stringify({ APP_GROUPS: 'the App Group', HEALTHKIT: 'HealthKit', PUSH_NOTIFICATIONS: 'Push Notifications', SIRIKIT: 'Siri', NFC_TAG_READING: 'NFC', USERNOTIFICATIONS_TIMESENSITIVE: 'Time Sensitive Notifications' }),
 };
 // LoopFollow, for new and existing builders alike: only what is missing is added. Its build script is in loopandlearn/LoopFollow#898.
 apps.follow = {
@@ -67,7 +66,7 @@ apps.follow = {
     { name: 'LoopFollow Watch App', suffix: '.watchkitapp', capabilities: ['APP_GROUPS'] },
     { name: 'LoopFollow Watch Complications', suffix: '.watchkitapp.widgets', capabilities: ['APP_GROUPS'] },
   ]),
-  capabilityNames: apps.new.capabilityNames,
+  capabilityNames: apps.loop.capabilityNames,
 };
 // What the guides say about later builds, with and without automatic updates.
 for (const app of Object.values(apps)) {

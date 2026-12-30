@@ -25,7 +25,7 @@ It uses calls that Xcode and the App Store Connect website make but Apple doesn'
 
 ## First-time setup
 
-`docs/new/` (https://loopkit.github.io/xcode-cloud-setup/new/) is for people who have never built Loop. The main guide doesn't link to it yet. Its shortcut runs twice. On developer.apple.com, `identifiers.js` creates the identifiers and App Group. On App Store Connect, `form.js` creates the app, sets up Xcode Cloud, and offers to add the person to TestFlight.
+`docs/new/` (https://loopkit.github.io/xcode-cloud-setup/new/) is the guide for people who have never built Loop. It uses the same shortcut as the main guide, and runs it twice. On developer.apple.com, `identifiers.js` creates the identifiers and App Group that are missing. On App Store Connect, `form.js` sets up Xcode Cloud. If the team has no Loop app, the form says so, warns people who already have Loop, and creates one only when they tap **Create a new app and set up Xcode Cloud**. It also offers to add the person to TestFlight.
 
 ## LoopFollow
 

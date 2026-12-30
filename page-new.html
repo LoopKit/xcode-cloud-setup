@@ -39,10 +39,10 @@ details { border-top: 1px solid var(--line); padding: 16px 0; } summary { font-w
 </section>
 <section>
 <h2>3. Add the shortcut</h2>
-<a class="button" id="add" href="Set%20Up%20New%20{{name}}.shortcut">Download the shortcut</a>
+<a class="button" id="add" href="{{shortcutLink}}">Download the shortcut</a>
 <ol style="margin-top:12px">
 <li>Tap <b>Download</b> when Safari asks. This only saves a file. The shortcut isn't on your iPhone until you finish the next two steps.</li>
-<li>Tap the menu button beside the address, then <b>Downloads</b>, then <b>Set Up New {{name}}</b>. If you don't see <b>Downloads</b>, open the <b>Files</b> app and look in its <b>Downloads</b> folder.</li>
+<li>Tap the menu button beside the address, then <b>Downloads</b>, then <b>{{shortcut}}</b>. If you don't see <b>Downloads</b>, open the <b>Files</b> app and look in its <b>Downloads</b> folder.</li>
 <li>The Shortcuts app opens. Tap <b>Set Up Shortcut</b>, enter your GitHub username, and tap <b>Add Shortcut</b>. If the keyboard covers that button, tap the <b>X</b> above the keyboard first. The shortcut remembers the name, so you only enter it once.</li>
 <li>Open the <b>Settings</b> app and go to <b>Apps</b>, <b>Shortcuts</b>, <b>Advanced</b>. Turn on <b>Allow Running Scripts</b>. You can turn it off again when you finish.</li>
 </ol>
@@ -53,7 +53,7 @@ details { border-top: 1px solid var(--line); padding: 16px 0; } summary { font-w
 <ol style="margin-top:12px">
 <li>Sign in, and stay on that page.</li>
 <li>Tap the menu button beside the address, then <b>Share</b>. On older iPhones, <b>Share</b> is at the bottom of the screen.</li>
-<li>Tap <b>View More</b> if you see it, scroll to the bottom, and tap <b>Set Up New {{name}}</b>.</li>
+<li>Tap <b>View More</b> if you see it, scroll to the bottom, and tap <b>{{shortcut}}</b>.</li>
 <li>Choose <b>main</b> (the released version) or <b>dev</b> (the development version).</li>
 <li>iPhone asks whether the shortcut can connect to <b>api.github.com</b>, where it looks for your copy, and then to <b>apple.com</b>, where it opens the form. The warnings are the same for every shortcut like this. Tap <b>Allow</b> each time.</li>
 <li>Tap <b>Check</b>. This changes nothing. Then tap <b>Create what is missing</b>.</li>
@@ -64,10 +64,10 @@ details { border-top: 1px solid var(--line); padding: 16px 0; } summary { font-w
 <h2>5. Set up the builds</h2>
 <a class="button" href="https://appstoreconnect.apple.com/apps">Open App Store Connect</a>
 <ol style="margin-top:12px">
-<li>Sign in, stay on that page, and run <b>Set Up New {{name}}</b> again the same way. iPhone may not ask for permission this time.</li>
-<li>Tap <b>Check</b>. It suggests a name for your app. You can change it, but every app at Apple needs a different name. Tap <b>Check</b> again.</li>
+<li>Sign in, stay on that page, and run <b>{{shortcut}}</b> again the same way. iPhone may not ask for permission this time.</li>
+<li>Tap <b>Check</b>. It says there is no {{name}} app yet, and suggests a name for yours. You can change it, but every app at Apple needs a different name. Tap <b>Check</b> again.</li>
 <li>If it shows <b>Connect GitHub</b>, tap that and allow your {{fork}} copy only. When it says it's connected, or keeps loading for more than half a minute, use Safari's tabs button to go back to the form and tap <b>Check</b> again.</li>
-<li>Tap <b>Set up Xcode Cloud</b> and wait for <b>Done</b>. This also creates your app. If Apple wants you to accept an agreement or give a company name first, the form says so.</li>
+<li>Tap the green button, <b>Create a new app and set up Xcode Cloud</b>, and wait for <b>Done</b>. If Apple wants you to accept an agreement or give a company name first, the form says so.</li>
 <li>Tap <b>Add me to TestFlight</b>. If Apple refuses, the form says how to do it by hand.</li>
 <li>Tap <b>Start a build</b>.</li>
 </ol>

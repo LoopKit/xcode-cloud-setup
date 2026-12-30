@@ -1,5 +1,5 @@
 // Serves a stand-in for App Store Connect that runs the real bookmarklet and drives it. Prints the results the page posts back.
-// node test.mjs [port]; then open http://localhost:PORT/loop http://localhost:PORT/trio, /new, /follow, /identifiers and /follow-identifiers in the browser under test. Nothing here contacts Apple or GitHub.
+// node test.mjs [port]; then open http://localhost:PORT/loop http://localhost:PORT/trio, /follow, /identifiers and /follow-identifiers in the browser under test. Nothing here contacts Apple or GitHub.
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 // Written out here, not taken from apps.mjs, so a wrong value there fails.
@@ -7,12 +7,11 @@ const expected = {
   loop: { name: 'Loop', fork: 'LoopWorkspace', bundle: 'com.ABCDE12345.loopkit.Loop', container: 'LoopWorkspace.xcworkspace', scheme: 'LoopWorkspace', minIOS: '17.6', variables: {} },
   trio: { name: 'Trio', fork: 'Trio', bundle: 'org.nightscout.ABCDE12345.trio', container: 'Trio.xcworkspace', scheme: 'Trio', minIOS: '17.6', variables: {} },
 };
-expected.loop.onlyPhones = expected.loop.automatic = true;
-expected.new = { ...expected.loop, firstTime: true };
+expected.loop.onlyPhones = expected.loop.automatic = expected.loop.firstTime = true;
 expected.follow = { name: 'LoopFollow', fork: 'LoopFollow', bundle: 'com.ABCDE12345.LoopFollow', container: 'LoopFollow.xcworkspace', scheme: 'LoopFollow', minIOS: '18.0', variables: {}, firstTime: true };
 // The page for Apple's developer site, and what each identifier must have there.
 const developer = {
-  identifiers: { mark: 'new', name: 'Loop', main: 'com.ABCDE12345.loopkit.Loop', group: 'group.com.ABCDE12345.loopkit.LoopGroup', needs: 'the App Group, Time Sensitive Notifications', caps: { '': 'APP_GROUPS,HEALTHKIT,NFC_TAG_READING,PUSH_NOTIFICATIONS,SIRIKIT,USERNOTIFICATIONS_TIMESENSITIVE', '.Loop-Intent-Extension': 'APP_GROUPS', '.statuswidget': 'APP_GROUPS', '.LoopWidgetExtension': 'APP_GROUPS', '.LoopWatch': '', '.LoopWatch.watchkitextension': 'HEALTHKIT,SIRIKIT' } },
+  identifiers: { mark: 'loop', name: 'Loop', main: 'com.ABCDE12345.loopkit.Loop', group: 'group.com.ABCDE12345.loopkit.LoopGroup', needs: 'the App Group, Time Sensitive Notifications', caps: { '': 'APP_GROUPS,HEALTHKIT,NFC_TAG_READING,PUSH_NOTIFICATIONS,SIRIKIT,USERNOTIFICATIONS_TIMESENSITIVE', '.Loop-Intent-Extension': 'APP_GROUPS', '.statuswidget': 'APP_GROUPS', '.LoopWidgetExtension': 'APP_GROUPS', '.LoopWatch': '', '.LoopWatch.watchkitextension': 'HEALTHKIT,SIRIKIT' } },
   'follow-identifiers': { mark: 'follow', name: 'LoopFollow', main: 'com.ABCDE12345.LoopFollow', group: 'group.com.ABCDE12345.LoopFollow', needs: 'the App Group', caps: { '': 'APP_GROUPS,PUSH_NOTIFICATIONS', '.LoopFollowLAExtension': 'APP_GROUPS', '.LoopFollowNotificationService': 'APP_GROUPS', '.watchkitapp': 'APP_GROUPS', '.watchkitapp.widgets': 'APP_GROUPS' } },
 };
 const source = key => readFileSync(new URL(`bookmarklet-${key}.txt`, import.meta.url), 'utf8');
@@ -85,7 +84,7 @@ function page(mark, app) {
   (async () => {
     try {
       await scenario('ok'); fill(); await click(0);
-      ok('check creates nothing', made().length === 0 && /Nothing has been created/.test(text()) && !buttons()[1].hidden);
+      ok('check creates nothing', made().length === 0 && /Nothing has been created/.test(text()) && !buttons()[1].hidden && buttons()[1].textContent === 'Set up Xcode Cloud');
       fill('me/Other'); ok('editing after check hides set up', buttons()[1].hidden);
       fill(); await click(0); await click(1);
       const c = made();
@@ -97,7 +96,7 @@ function page(mark, app) {
       ok('workflow variables', [c[1], c[4]].every(x => x.body.environment_variables.every(v => /^[0-9a-f-]{36}$/.test(v.id)) && JSON.stringify(Object.fromEntries(x.body.environment_variables.map(v => [v.name, v.value.plaintext]))) === JSON.stringify(app.variables)));
       ok('names the app', $().querySelector('h2').textContent === 'Set up Xcode Cloud for ' + app.name);
       await scenario('ok'); fill('me'); await click(0); ok('username alone means the usual fork', calls.some(x => x.body.git_remote_url === `https://github.com/me/${app.fork}.git`));
-      for (const [m, re] of [['noapp', app.firstTime ? new RegExp(`You have no ${app.name} app yet`) : /There is no app/], ['otherflow', /set up some other way/], ['issues', /Apple refuses/], ['noconnect', /Connect GitHub/]]) {
+      for (const [m, re] of [['noapp', app.firstTime ? new RegExp(`no ${app.name} app in Test \\(ABCDE12345\\) yet`) : /There is no app/], ['otherflow', /set up some other way/], ['issues', /Apple refuses/], ['noconnect', /Connect GitHub/]]) {
         await scenario(m); fill(); await click(0); ok(m, re.test(text()) && made().length === 0 && buttons()[1].hidden);
       }
       await scenario('exists'); fill(); await click(0);
@@ -172,8 +171,8 @@ function page(mark, app) {
       if (app.firstTime) {
         const name = v => { const e = $().querySelectorAll('input')[3]; if (v) { e.value = v; e.dispatchEvent(new Event('input')); } return e.value; };
         const group = () => calls.filter(c => /beta/.test(c.p));
-        await scenario('noapp'); fill(); await click(0); ok('suggests an app name', name() === app.name + ' ABCDE12345' && $().querySelectorAll('label')[4].style.display === 'block');
-        await click(0); ok('check still creates nothing', made().length === 0 && text().includes(`will be created as ${app.name} ABCDE12345`) && !buttons()[1].hidden);
+        await scenario('noapp'); fill(); await click(0); ok('warns people who already have the app', /already have .* in TestFlight, don't continue/.test(text()) && made().length === 0 && buttons()[1].hidden); ok('suggests an app name', name() === app.name + ' ABCDE12345' && $().querySelectorAll('label')[4].style.display === 'block');
+        await click(0); ok('check still creates nothing', made().length === 0 && text().includes(`will be created as ${app.name} ABCDE12345`) && !buttons()[1].hidden && /^Create a new app/.test(buttons()[1].textContent));
         await click(1); const d = made().find(x => x.p.endsWith('/distribution-setup'))?.body;
         ok('creates the app', d?.app_name === app.name + ' ABCDE12345' && d.bundle_id === app.bundle && d.sku && d.primary_locale === 'en-US' && made()[0].p === '/iris/v1/apps' && made()[0].body.data.attributes.bundleId === app.bundle && /App: created/.test(text()) && !made().some(x => /next_build_number/.test(x.p)) && flow.actions[0].action_type === 'archive' && /Done\./.test(text()));
         ok('offers TestFlight, does not do it', !buttons()[2].hidden && !buttons()[3].hidden && group().length === 0);

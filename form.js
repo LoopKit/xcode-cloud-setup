@@ -193,7 +193,7 @@
     let app = await api('GET', `${base}/apps/find?bundle_id=${encodeURIComponent(bundle)}`, undefined, true);
     const newApp = !app;
     if (newApp && !FIRST_TIME) throw new Error(`There is no app ${bundle} in App Store Connect yet. Create it first, as for the GitHub build.`);
-    if (newApp && !appName) throw Object.assign(new Error('You have no {{name}} app yet, so this will create one. Check the app name above, then check again.'), { askName: `{{name}} ${team.wwdr_team_id}` });
+    if (newApp && !appName) throw Object.assign(new Error(`There is no {{name}} app in ${team.name || 'this team'} (${team.wwdr_team_id}) yet. If you already have {{name}} in TestFlight, don't continue: choose the team you build it with above, or sign in with that Apple Account. If this is your first {{name}}, check the app name above, then check again. Nothing is created until you tap the green button.`), { askName: `{{name}} ${team.wwdr_team_id}` });
     if (newApp) app = { name: appName, primary_locale: 'en-US', sku: bundle, company };
     log(newApp ? `App: will be created as ${app.name}` : `App: ${need(app.name, 'app name')}`);
 
@@ -384,7 +384,7 @@
     if (plan.ready) { log('Xcode Cloud is already set up.', '#1a7f37'); await offerBuild(plan); await offerAutomatic(plan); return; }
     log('Everything needed is there. Nothing has been created yet.', '#1a7f37');
     if (canUpdate(plan)) log(`Automatic updates will be on: Apple builds LoopKit's latest ${plan.branch} every Sunday, without changing your fork. You can turn them off after setup.`);
-    goButton.hidden = false;
+    goButton.textContent = plan.newApp ? 'Create a new app and set up Xcode Cloud' : 'Set up Xcode Cloud'; goButton.hidden = false;
   });
   goButton.onclick = () => run(async () => {
     const current = plan; reset(); if (!current) return;
