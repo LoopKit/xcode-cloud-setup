@@ -35,7 +35,6 @@ export const apps = {
 // Loop for people who have never built it: identifiers.js runs first, on Apple's developer site. Separate until it has been tried on a new account.
 apps.new = {
   ...apps.loop, folder: 'new/', page: 'page-new.html', shortcut: 'Set Up New Loop', firstTime: 'true', firstTitle: 'Build Loop for the first time',
-  firstNotice: '<p><b>This is an early test.</b> We have finished it on one new Apple account so far, and Loop reached TestFlight. If a step stops, tell us which one and what it said.</p>',
   firstWho: '<p><b>This is for you if</b> you have never built Loop. If Loop is already in your TestFlight, use <a href="../">the other guide</a>.</p>',
   firstBefore: '<p><b>Before you start using Loop</b>, read <a href="https://loopkit.github.io/loopdocs/">LoopDocs</a>, and have another way to manage your diabetes ready.</p>',
   noScript: 'Make sure the username and branch are right, and that you have forked LoopWorkspace.',
@@ -55,10 +54,9 @@ apps.new = {
 apps.follow = {
   folder: 'loopfollow/', automatic: 'false', onlyPhones: 'false', page: 'page-new.html', shortcut: 'Set Up New LoopFollow', firstTime: 'true', name: 'LoopFollow', fork: 'LoopFollow', upstream: 'loopandlearn/LoopFollow',
   container: 'LoopFollow.xcworkspace', scheme: 'LoopFollow', minIOS: '18.0', bundle: 'com.${team.wwdr_team_id}.LoopFollow', variables: '[]',
-  noScript: 'For now only the dev branch of LoopFollow has one. Make sure the username is right and the branch is dev, and sync your fork.',
+  noScript: 'GitHub has no build script in your fork yet. Make sure the username is right, and sync your fork.',
   buildTime: 'When it finishes, it appears in TestFlight.', pageBuildTime: 'When the build finishes, LoopFollow appears there.',
   firstTitle: 'Build LoopFollow with Xcode Cloud',
-  firstNotice: '<p><b>This is an early test, and only the <code>dev</code> branch works for now.</b> LoopFollow\'s released version doesn\'t have the build script yet. We have finished this once, and LoopFollow reached TestFlight.</p>\n<ul><li><b>New copy:</b> in step 2, turn off <b>Copy the main branch only</b>.</li><li><b>Copy you already have:</b> open its <b>dev</b> branch on GitHub and tap <b>Sync fork</b>.</li><li><b>Both:</b> choose <b>dev</b> in step 4 and again in step 5.</li></ul>',
   firstWho: '<p><b>This works whether or not you have built LoopFollow before.</b> It adds only what your Apple account is missing. It doesn\'t cover LoopFollow_Second or LoopFollow_Third.</p>\n<p><b>If you already build LoopFollow with GitHub</b>, turn that build off when you finish here. In your fork, open <b>Actions</b>, choose the build, tap the <b>...</b> menu, and choose <b>Disable workflow</b>. If you build both ways, both could use the same build number, and TestFlight would refuse the second one.</p>',
   firstBefore: '<p>To learn what LoopFollow does and how to set it up, read <a href="https://loopfollowdocs.org/">LoopFollowDocs</a>.</p>',
   groupName: 'LoopFollow App Group', group: 'group.com.${team}.LoopFollow', identifierPrefix: 'com.${team}.LoopFollow',

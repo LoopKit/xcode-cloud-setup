@@ -31,4 +31,4 @@ Every step has worked on an account that had never had Loop, with fixes along th
 
 ## LoopFollow (early test)
 
-`docs/loopfollow/` (https://loopkit.github.io/xcode-cloud-setup/loopfollow/) sets up LoopFollow, for new and existing builders alike. It uses the first-time page and both scripts. **It works only from LoopFollow's `dev` branch for now:** the build script was added there in [loopandlearn/LoopFollow#898](https://github.com/loopandlearn/LoopFollow/pull/898) and isn't in `main` yet. With that script it has worked once on a real Apple account, from identifiers to a build in TestFlight. It doesn't cover LoopFollow_Second or LoopFollow_Third.
+`docs/loopfollow/` (https://loopkit.github.io/xcode-cloud-setup/loopfollow/) sets up LoopFollow, for new and existing builders alike. It uses the first-time page and both scripts. It uses the build script added in [loopandlearn/LoopFollow#898](https://github.com/loopandlearn/LoopFollow/pull/898), which is in the 9.1.0 release. It has worked once on a real Apple account, from identifiers to a build in TestFlight. It doesn't cover LoopFollow_Second or LoopFollow_Third.
