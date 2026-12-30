@@ -16,17 +16,12 @@ section { border-top: 1px solid var(--line); padding: 20px 0; }
 p { margin: 0 0 12px; } ol, ul { margin: 0 0 12px; padding-left: 24px; }
 .button { display: block; width: 100%; border: 0; border-radius: 12px; padding: 14px; background: var(--accent); color: #fff; font: 600 17px system-ui; text-align: center; text-decoration: none; }
 textarea { width: 100%; height: 70px; font: 12px ui-monospace, monospace; margin: 8px 0 12px; }
-.notice { border: 2px solid #d9822b; border-radius: 12px; padding: 14px 14px 2px; margin: 0 0 16px; }
 details { border-top: 1px solid var(--line); padding: 16px 0; } summary { font-weight: 600; }
 </style>
 </head>
 <body>
 <h1>Build LoopFollow with Xcode Cloud</h1>
 <p>Set up everything LoopFollow needs from your iPhone, then let Apple build it and send it to TestFlight. You don't need a Mac.</p>
-<div class="notice">
-<p><b>This is an early test, and only the <code>dev</code> branch works for now.</b> LoopFollow's released version doesn't have the build script yet. We have finished this once, and LoopFollow reached TestFlight.</p>
-<ul><li><b>New copy:</b> in step 2, turn off <b>Copy the main branch only</b>.</li><li><b>Copy you already have:</b> open its <b>dev</b> branch on GitHub and tap <b>Sync fork</b>.</li><li><b>Both:</b> choose <b>dev</b> in step 4 and again in step 5.</li></ul>
-</div>
 <p><b>This works whether or not you have built LoopFollow before.</b> It adds only what your Apple account is missing. It doesn't cover LoopFollow_Second or LoopFollow_Third.</p>
 <p><b>If you already build LoopFollow with GitHub</b>, turn that build off when you finish here. In your fork, open <b>Actions</b>, choose the build, tap the <b>...</b> menu, and choose <b>Disable workflow</b>. If you build both ways, both could use the same build number, and TestFlight would refuse the second one.</p>
 <p><b>Use the Safari app for all of this.</b> If you opened this page inside another app, such as a chat or mail app, open it in Safari first.</p>

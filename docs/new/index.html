@@ -16,16 +16,12 @@ section { border-top: 1px solid var(--line); padding: 20px 0; }
 p { margin: 0 0 12px; } ol, ul { margin: 0 0 12px; padding-left: 24px; }
 .button { display: block; width: 100%; border: 0; border-radius: 12px; padding: 14px; background: var(--accent); color: #fff; font: 600 17px system-ui; text-align: center; text-decoration: none; }
 textarea { width: 100%; height: 70px; font: 12px ui-monospace, monospace; margin: 8px 0 12px; }
-.notice { border: 2px solid #d9822b; border-radius: 12px; padding: 14px 14px 2px; margin: 0 0 16px; }
 details { border-top: 1px solid var(--line); padding: 16px 0; } summary { font-weight: 600; }
 </style>
 </head>
 <body>
 <h1>Build Loop for the first time</h1>
 <p>Set up everything Loop needs from your iPhone, then let Apple build it and send it to TestFlight. You don't need a Mac.</p>
-<div class="notice">
-<p><b>This is an early test.</b> We have finished it on one new Apple account so far, and Loop reached TestFlight. If a step stops, tell us which one and what it said.</p>
-</div>
 <p><b>This is for you if</b> you have never built Loop. If Loop is already in your TestFlight, use <a href="../">the other guide</a>.</p>
 <p><b>Use the Safari app for all of this.</b> If you opened this page inside another app, such as a chat or mail app, open it in Safari first.</p>
 <p><b>Before you start using Loop</b>, read <a href="https://loopkit.github.io/loopdocs/">LoopDocs</a>, and have another way to manage your diabetes ready.</p>
@@ -80,7 +76,8 @@ details { border-top: 1px solid var(--line); padding: 16px 0; } summary { font-w
 <h2>6. Install Loop</h2>
 <p>Get Apple's <a href="https://apps.apple.com/app/testflight/id899247664">TestFlight app</a>. Apple also emails you an invitation to test Loop, at the address of your Apple Account. Open that email on your iPhone and accept the invitation, or Loop won't appear in TestFlight. After 15 to 40 minutes, Loop appears in TestFlight. After you install it, open Loop in TestFlight and turn off <b>Automatic Updates</b>, so you choose when to install the next one.</p>
 <p><b>Apple may email you that the build "has one or more issues"</b>, about Macs with Apple silicon and Apple Vision Pro. You can ignore that email: Loop isn't made for those devices, and it works the same on your iPhone.</p>
-<p>Builds never start by themselves, and each one expires after 90 days. To build again, open your copy on GitHub and tap <b>Sync fork</b>, then run the shortcut in App Store Connect, tap <b>Check</b>, and tap <b>Start a build</b>.</p>
+<p><b>Updates are automatic.</b> Apple builds the latest Loop every Sunday and puts it in your TestFlight, so you don't have to sync your copy on GitHub. Each build still expires after 90 days, so install a newer one before then. If Automatic Updates is on in TestFlight, they install by themselves.</p>
+<p>To get a new version sooner, run the shortcut, tap <b>Check</b>, then <b>Start a build</b>. The same form can turn automatic updates off. If Apple emails you that a build failed, no new version was made, and the Loop you have installed keeps working until it expires.</p>
 </section>
 <details>
 <summary>Is this safe?</summary>

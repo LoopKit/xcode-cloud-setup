@@ -1,13 +1,13 @@
-# Build Loop or Trio with Xcode Cloud
+# Build Loop, Trio or LoopFollow with Xcode Cloud
 
-This is still in testing.
+Set up Xcode Cloud from an iPhone, without a Mac. The guides:
 
-People who already build Loop or Trio with GitHub can use this to set up Xcode Cloud from an iPhone, without a Mac. The guides:
+- Loop, if you already build it with GitHub: https://loopkit.github.io/xcode-cloud-setup/
+- Loop, for the first time: https://loopkit.github.io/xcode-cloud-setup/new/
+- Trio, if you already build it with GitHub: https://loopkit.github.io/xcode-cloud-setup/trio/
+- LoopFollow, new or existing: https://loopkit.github.io/xcode-cloud-setup/loopfollow/
 
-- Loop: https://loopkit.github.io/xcode-cloud-setup/
-- Trio: https://loopkit.github.io/xcode-cloud-setup/trio/
-
-**Trio works only from its `dev` branch for now.** The build script Xcode Cloud needs was added there in [nightscout/Trio#1914](https://github.com/nightscout/Trio/pull/1914) and isn't in `main` yet. Nobody has reported setting up Trio with this form on a real account yet.
+**Trio works only from its `dev` branch for now.** The build script Xcode Cloud needs was added there in [nightscout/Trio#1914](https://github.com/nightscout/Trio/pull/1914) and isn't in `main` yet.
 
 The shortcut asks for your GitHub username once, when you add it. Each time you run it, it looks on GitHub for the build script in your fork, then opens a form on App Store Connect, in your own browser. It uses your existing sign-in there, never sees your password, and sends nothing to us. **Check** changes nothing, **Set up Xcode Cloud** creates the Xcode Cloud product and workflow, and **Start a build** starts a build.
 
@@ -23,12 +23,10 @@ It uses calls that Xcode and the App Store Connect website make but Apple doesn'
 - `signed.py`: opens a signed shortcut and stops the build unless it holds the right form. Build one app at a time.
 - `test.mjs`: tests both forms in a browser against a stand-in for Apple's site. Run `node build.mjs`, then `node test.mjs`, and open http://localhost:8765/loop and http://localhost:8765/trio.
 
-## First-time setup (early test)
+## First-time setup
 
 `docs/new/` (https://loopkit.github.io/xcode-cloud-setup/new/) is for people who have never built Loop. The main guide doesn't link to it yet. Its shortcut runs twice. On developer.apple.com, `identifiers.js` creates the identifiers and App Group. On App Store Connect, `form.js` creates the app, sets up Xcode Cloud, and offers to add the person to TestFlight.
 
-Every step has worked on an account that had never had Loop, with fixes along the way. Not tried yet: the final version from start to finish, a new GitHub account, and a second person.
+## LoopFollow
 
-## LoopFollow (early test)
-
-`docs/loopfollow/` (https://loopkit.github.io/xcode-cloud-setup/loopfollow/) sets up LoopFollow, for new and existing builders alike. It uses the first-time page and both scripts. It uses the build script added in [loopandlearn/LoopFollow#898](https://github.com/loopandlearn/LoopFollow/pull/898), which is in the 9.1.0 release. It has worked once on a real Apple account, from identifiers to a build in TestFlight. It doesn't cover LoopFollow_Second or LoopFollow_Third.
+`docs/loopfollow/` (https://loopkit.github.io/xcode-cloud-setup/loopfollow/) sets up LoopFollow, for new and existing builders alike. It uses the first-time page and both scripts. It uses the build script added in [loopandlearn/LoopFollow#898](https://github.com/loopandlearn/LoopFollow/pull/898), which is in the 9.1.0 release. It doesn't cover LoopFollow_Second or LoopFollow_Third.
