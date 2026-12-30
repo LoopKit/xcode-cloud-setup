@@ -398,7 +398,13 @@
     const other = !save && AUTOMATIC && ['main', 'dev'].includes(ready.branch) && await automatic(ready).catch(() => ''), separate = ready.second || other && other !== ready.branch;
     if (ready.app && !empty && !separate) try {
       if (save) await connectGroups(ready);
-      else if (await sendToGroups(ready, false)) { groupButton.hidden = false; log('Your builds do not go to your TestFlight group by themselves yet. Tap "Send builds to my TestFlight group" first.', '#b00020'); }
+      else if (await sendToGroups(ready, false)) {
+        groupButton.hidden = false;
+        const groups = await allGroups(ready.app), has = sentTo(need((await api('GET', pathOf(ready)))?.content, 'workflow')), every = await groupsForBuilds(ready.app), get = groups.filter(g => has.includes(g.id));
+        // A second group may be new, and meant for another branch. Name it, and leave the choice open.
+        if (get.length) log(`Your builds go to: ${named(get)}. They do not go to: ${named(groups.filter(g => every.includes(g.id) && !has.includes(g.id)))}. Tap "Send builds to my TestFlight group" only if you want them to go there too.`);
+        else log('Your builds do not go to your TestFlight group by themselves yet. Tap "Send builds to my TestFlight group" first.', '#b00020');
+      }
       else log('TestFlight: your group gets every build');
     } catch (error) { log(`Could not send builds to your TestFlight group (${error.message}). ${GROUP_BY_HAND}`, '#b00020'); }
     buildButton.hidden = false;
