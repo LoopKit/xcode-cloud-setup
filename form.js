@@ -6,7 +6,7 @@
   const NAME = '{{name}}', CONTAINER = '{{container}}', SCHEME = '{{scheme}}', MIN_IOS = '{{minIOS}}';
   const FIRST_TIME = {{firstTime}}; // may create the app and a TestFlight group; identifiers.js has done the part before it
   const ONLY_PHONES = {{onlyPhones}}; // turn off Mac and Vision Pro for this app
-  const AUTOMATIC = {{automatic}}; // offer automatic updates, which need LOOP_AUTO_UPDATE in the app's build script
+  const AUTOMATIC = {{automatic}}; // offer automatic updates, which need {{updateVariable}} in the app's build script
   if (FIRST_TIME && location.hostname === 'developer.apple.com') return;
 
   // What the shortcut asked for and found on GitHub. The bookmark has none of this, so then the form looks there itself.
@@ -168,9 +168,9 @@
     log(`Next build number: raised to ${highest + 1}`);
   }
 
-  // Automatic updates are a weekly schedule, and a variable that makes every build of the workflow use LoopKit's latest code.
+  // Automatic updates are a weekly schedule, and a variable that makes every build of the workflow use {{latestFrom}} latest code.
   // Returns the branch they are on for, or ''. With `on`, turns them on for the plan's branch or off, and keeps the rest of the workflow.
-  const LATEST = 'LOOP_AUTO_UPDATE';
+  const LATEST = '{{updateVariable}}';
   async function automatic(ready, on) {
     const { base, branch } = ready, path = pathOf(ready), content = need((await api('GET', path))?.content, 'workflow');
     const all = need(content.environment_variables, 'list of variables'), { scheduled_branch: weekly, ...starts } = need(content.start_conditions, 'start conditions');
@@ -435,11 +435,11 @@
     try {
       ready.automatic = await automatic(ready);
       if (isNew && !ready.automatic && canUpdate(ready)) { ready.automatic = await automatic(ready, true); log(shared(ready)); }
-      if (ready.automatic) log(`Automatic updates: on. Every build uses LoopKit's latest ${ready.automatic}, and one starts every Sunday.`);
-      else if (!['main', 'dev'].includes(ready.branch)) return;
+      if (ready.automatic) log(`Automatic updates: on. Every build uses {{latestFrom}} latest ${ready.automatic}, and one starts every Sunday.`);
+      else if (!['main', 'dev'].includes(ready.branch){{untilMerged}}) return;
       else if (!ready.hasScript) { log('Automatic updates: off. GitHub gave no answer about your fork, so they can\'t be turned on now. Check again later.'); return; }
       else if (!ready.script.includes(LATEST)) { log(`Automatic updates: off. Your fork has an older build script. Sync your fork, then ${given.script ? 'run the shortcut' : 'check'} again to turn them on.`); return; }
-      else log(`Automatic updates: off. If you turn them on, Apple builds LoopKit's latest ${ready.branch} every Sunday, and you don't have to sync your fork.`);
+      else log(`Automatic updates: off. If you turn them on, Apple builds {{latestFrom}} latest ${ready.branch} every Sunday, and you don't have to sync your fork.`);
       automaticButton.textContent = ready.automatic ? 'Turn off automatic updates' : 'Turn on automatic updates'; automaticButton.hidden = false;
     } catch (error) { log(`Could not ${isNew ? 'turn on' : 'look up'} automatic updates (${error.message}).${isNew ? ' Tap Check to try again.' : ''}`); }
   };
@@ -505,7 +505,7 @@
     plan = await check({ team: teams[team.value], repo: repo.value.trim().replace(/^@?([\w.-]+)$/, '$1/{{fork}}'), branch: branch.value.trim(), lastBuild: last.value.trim(), appName: appName.value.trim(), company: company.value.trim() }, log, made);
     if (plan.ready) { log('Xcode Cloud is already set up.', '#1a7f37'); await offerBuild(plan); await offerAutomatic(plan); if (!plan.second) await offerOutside(plan); await offerSeparate(plan); return; }
     log('Everything needed is there. Nothing has been created yet.', '#1a7f37');
-    if (canUpdate(plan)) log(`Automatic updates will be on: Apple builds LoopKit's latest ${plan.branch} every Sunday, without changing your fork. You can turn them off after setup.`);
+    if (canUpdate(plan)) log(`Automatic updates will be on: Apple builds {{latestFrom}} latest ${plan.branch} every Sunday, without changing your fork. You can turn them off after setup.`);
     if (!plan.newApp) try {
       const outside = await outsideGroups(await appID(plan.bundle));
       if (outside.length) log(`Builds will also go to your external testers (${named(outside)}). ${REVIEW} You can turn this off after setup.`);
@@ -541,7 +541,7 @@
     const current = plan; reset(); if (!current?.ready) return;
     if (!current.automatic) await raiseNumber(current, log);
     if (await automatic(current, !current.automatic)) {
-      log(`Automatic updates are on. Apple builds LoopKit's latest ${current.branch} every Sunday. Builds you start by hand use it too.`, '#1a7f37');
+      log(`Automatic updates are on. Apple builds {{latestFrom}} latest ${current.branch} every Sunday. Builds you start by hand use it too.`, '#1a7f37');
       log(shared(current)); await offerOnlyPhones(current);
     } else log('Automatic updates are off. Builds now use your fork as it is, which may be older than the {{name}} you are running. Sync your fork before you start a build.', '#1a7f37');
     plan = current; buildButton.hidden = false;
@@ -567,7 +567,7 @@
     if (current.second) await chooseGroups(current, current.groups, chosen);
     else {
       await raiseNumber(current, log); await addSecond(current, current.groups, chosen); log(`Workflow: created for ${current.branch}`);
-      current.automatic = await automatic(current, true); log(`Automatic updates: on. Apple builds LoopKit's latest ${current.branch} every Sunday.`); log(shared(current));
+      current.automatic = await automatic(current, true); log(`Automatic updates: on. Apple builds {{latestFrom}} latest ${current.branch} every Sunday.`); log(shared(current));
     }
     log(`New ${current.branch} builds go to: ${named(current.groups.filter(g => chosen.includes(g.id)))}.`, '#1a7f37');
     if (current.groups.some(g => g.outside && chosen.includes(g.id))) log(REVIEW);

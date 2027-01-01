@@ -1,8 +1,8 @@
-# python3 shortcut.py OUTPUT NAME FORK < form: writes the unsigned shortcut for one app. build.mjs runs it.
+# python3 shortcut.py OUTPUT NAME FORK VARIABLE < form: writes the unsigned shortcut for one app. build.mjs runs it.
 # It asks for the username and branch, looks for the build script on GitHub (Apple's page can't), then opens the form with the answer.
 import os, plistlib, sys, uuid
 actions, SLOT = [], '\ufffc'
-output, app, fork = sys.argv[1:]
+output, app, fork, variable = sys.argv[1:]
 title = os.path.basename(output).removesuffix('.shortcut')
 def add(kind, name=None, **parameters):
     ident = str(uuid.uuid4()).upper()
@@ -40,7 +40,7 @@ branch = add('choosefromlist', 'Chosen Item', WFInput={'Value': branches, 'WFSer
 header = {'WFItemType': 0, 'WFKey': text('Accept'), 'WFValue': text('application/vnd.github.raw+json')}
 page = add('downloadurl', 'Contents of URL', WFURL=text('https://api.github.com/repos/%s/' + fork + '/contents/ci_scripts/ci_post_clone.sh?ref=%s', name, branch),
     ShowHeaders=True, WFHTTPMethod='GET', WFHTTPHeaders={'Value': {'WFDictionaryFieldValueItems': [header]}, 'WFSerializationType': 'WFDictionaryFieldValue'})
-found = add('text.match', 'Matches', text=text('%s', page), WFMatchTextPattern='#!/bin/sh|LOOP_AUTO_UPDATE|Not Found')  # all the form gets to see of the script
+found = add('text.match', 'Matches', text=text('%s', page), WFMatchTextPattern=f'#!/bin/sh|{variable}|Not Found')  # all the form gets to see of the script
 start = text('const SHORTCUT = { name: `%s`, branch: `%s`, script: `%s` };\n', name, branch, found)
 start['Value']['string'] += sys.stdin.read() + '\ncompletion();'  # completion() tells Shortcuts the script is done; the form stays on the page
 add('runjavascriptonwebpage', WFJavaScript=start, WFInput={'Value': {'Type': 'ExtensionInput'}, 'WFSerializationType': 'WFTextTokenAttachment'})

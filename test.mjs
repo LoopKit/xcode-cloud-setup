@@ -8,6 +8,7 @@ const expected = {
   trio: { name: 'Trio', fork: 'Trio', bundle: 'org.nightscout.ABCDE12345.trio', container: 'Trio.xcworkspace', scheme: 'Trio', minIOS: '17.6', variables: {} },
 };
 expected.loop.onlyPhones = expected.loop.automatic = expected.loop.firstTime = true;
+expected.trio.automatic = expected.trio.quiet = true; expected.trio.setting = 'AUTO_UPDATE'; expected.trio.from = "nightscout/Trio's"; // quiet: says nothing about updates to a fork that can't have them yet
 expected.follow = { name: 'LoopFollow', fork: 'LoopFollow', bundle: 'com.ABCDE12345.LoopFollow', container: 'LoopFollow.xcworkspace', scheme: 'LoopFollow', minIOS: '18.0', variables: {}, firstTime: true };
 // The page for Apple's developer site, and what each identifier must have there.
 const developer = {
@@ -118,36 +119,38 @@ function page(mark, app) {
       await look([G('a', false), G('b', false)]); ok('never picks between groups', /add the build there/.test(text()) && buttons()[4].hidden && made().length === 0 && !buttons()[3].hidden);
       await look([G('g1')]); failOnce = 'workflows-v15'; await click(4); ok('explains adding a build by hand', /HTTP 500/.test(text()) && /add the build there/.test(text()) && !flow.post_actions.length && !buttons()[3].hidden);
       await scenario('ok'); tester = true; groups = [G('g1')]; fill(); await click(0); await click(1); ok('a new setup connects the group', /your group gets every build/.test(text()) && sent() === 'g1' && flow.actions[0].id === flow.post_actions[0].deployment_config.archive_action_id);
-      const go = async (script, b = 'main') => { window.SHORTCUT = { name: 'me', branch: b, script }; await scenario('exists'); tester = true; groups = [G('g1')]; await click(0); }, NEW = '#!/bin/sh\nLOOP_AUTO_UPDATE\nLOOP_AUTO_UPDATE';
+      const go = async (script, b = 'main') => { window.SHORTCUT = { name: 'me', branch: b, script }; await scenario('exists'); tester = true; groups = [G('g1')]; await click(0); }, SETTING = app.setting || 'LOOP_AUTO_UPDATE', NEW = `#!/bin/sh\n${SETTING}\n${SETTING}`, silent = () => buttons()[5].hidden && !/Automatic updates/.test(text()) && !buttons()[3].hidden;
+      const isOn0 = () => !flow.start_conditions.scheduled_branch && !flow.environment_variables.some(v => v.name === SETTING);
       asks.length = 0; await go(NEW);
       if (!app.automatic) ok('does not offer automatic updates', buttons()[5].hidden && !/Automatic updates/.test(text()));
       else {
-        ok('offers automatic updates, changes nothing', /Automatic updates: off/.test(text()) && /Turn on/.test(buttons()[5].textContent) && !buttons()[5].hidden && made().length === 0);
+        ok('offers automatic updates, changes nothing', /Automatic updates: off/.test(text()) && /Turn on/.test(buttons()[5].textContent) && !buttons()[5].hidden && made().length === 0); ok('names whose code it is', text().includes(`Apple builds ${app.from || "LoopKit's"} latest main every Sunday`) && (!app.from || !/LoopKit/.test(text())));
         counter = 20; const before = JSON.stringify(flow); await click(5); counter = 58; const w = flow.start_conditions.scheduled_branch, vars = flow.environment_variables;
         ok('builds that branch weekly', w.source.patterns.map(p => p.pattern + p.is_prefix).join() === 'mainfalse' && !w.source.is_all_match && w.schedule.frequency === 'weekly' && w.schedule.schedule.days.join() === 'sunday' && w.schedule.schedule.timezone.id === 'UTC');
-        ok('every build uses the latest', vars.length === 2 && vars[0].id === 'v' && vars[1].name === 'LOOP_AUTO_UPDATE' && vars[1].value.plaintext === '1' && /^[0-9a-f-]{36}$/.test(vars[1].id));
+        ok('every build uses the latest', vars.length === 2 && vars[0].id === 'v' && vars[1].name === SETTING && vars[1].value.plaintext === '1' && /^[0-9a-f-]{36}$/.test(vars[1].id));
         const { start_conditions: { scheduled_branch, ...starts }, environment_variables, ...rest } = flow, { start_conditions, environment_variables: v0, ...was } = old();
         ok('keeps the rest', JSON.stringify([starts, rest]) === JSON.stringify([start_conditions, was]) && made().length === 2); ok('raises the build number first', /next_build_number=58$/.test(made()[0].p)); ok('says who gets it', /every phone that uses your TestFlight/.test(text()));
         calls.length = 0; await click(0); ok('sees that they are on', /Automatic updates: on/.test(text()) && /Turn off/.test(buttons()[5].textContent) && made().length === 0);
         await click(5); ok('turns them off again, and warns', JSON.stringify(flow) === before && /may be older/.test(text()));
         flow.start_conditions.scheduled_branch = { mine: 1 }; const own = JSON.stringify(flow); await click(0); await click(5); ok("leaves someone's own schedule alone", /did not set up/.test(text()) && JSON.stringify(flow) === own);
-        await go('#!/bin/sh'); ok('needs the new build script', buttons()[5].hidden && /older build script/.test(text()) && !buttons()[3].hidden);
+        await go('#!/bin/sh'); ok('needs the new build script', app.quiet ? silent() : buttons()[5].hidden && /older build script/.test(text()) && !buttons()[3].hidden);
+        if (app.quiet) { await go(NEW); await click(5); window.SHORTCUT.script = '#!/bin/sh'; $().remove(); await open(); await click(0); ok('updates that are on can be turned off, whatever the script', /Turn off/.test(buttons()[5].textContent) && !buttons()[5].hidden); await click(5); ok('and are off', isOn0()); }
         await go(NEW, 'dev'); await click(5); ok('works for dev', flow.start_conditions.scheduled_branch.source.patterns[0].pattern === 'dev');
         await go(NEW, 'mine'); ok('not offered for other branches', buttons()[5].hidden && !/Automatic updates/.test(text()));
-        const fresh = async (script, b) => { window.SHORTCUT = { name: 'me', branch: b, script }; await scenario('ok'); tester = true; groups = [G('g1')]; await click(0); }, isOn = () => flow.start_conditions.scheduled_branch?.source.patterns[0].pattern + flow.environment_variables.filter(v => v.name === 'LOOP_AUTO_UPDATE').length;
+        const fresh = async (script, b) => { window.SHORTCUT = { name: 'me', branch: b, script }; await scenario('ok'); tester = true; groups = [G('g1')]; await click(0); }, isOn = () => flow.start_conditions.scheduled_branch?.source.patterns[0].pattern + flow.environment_variables.filter(v => v.name === SETTING).length;
         await fresh(NEW, 'main'); ok('says a new setup will have them on', /Automatic updates will be on/.test(text()) && made().length === 0);
         await click(1); ok('a new setup has them on', isOn() === 'main1' && sent() === 'g1' && /Automatic updates: on/.test(text()) && /every phone that uses your TestFlight/.test(text()) && /Turn off/.test(buttons()[5].textContent) && !buttons()[3].hidden && !made().some(x => x.p.includes('/builds/')));
-        await click(5); ok('and can turn them off', !flow.start_conditions.scheduled_branch && !flow.environment_variables.some(v => v.name === 'LOOP_AUTO_UPDATE') && sent() === 'g1');
+        await click(5); ok('and can turn them off', !flow.start_conditions.scheduled_branch && !flow.environment_variables.some(v => v.name === SETTING) && sent() === 'g1');
         await fresh(NEW, 'dev'); await click(1); ok('also for dev', isOn() === 'dev1');
         for (const [script, b] of [['#!/bin/sh', 'main'], [NEW, 'mine']]) { await fresh(script, b); const quiet = !/will be on/.test(text()); await click(1); ok(`sets up without them: ${b}, ${script.length > 9 ? 'new' : 'old'} script`, quiet && /Done\./.test(text()) && !flow.start_conditions.scheduled_branch && !buttons()[3].hidden); }
         ok('the shortcut looked, so the form does not', asks.length === 0);
         const mark = async (m, answer, b = 'main') => { delete window.SHORTCUT; hub = answer; asks.length = 0; await scenario(m); tester = true; groups = [G('g1')]; fill(); const f = $().querySelectorAll('input')[1]; f.value = b; f.dispatchEvent(new Event('input')); await click(0); };
-        await mark('exists', null); ok('the bookmark explains if GitHub is unreachable', buttons()[5].hidden && /gave no answer/.test(text()) && !buttons()[3].hidden && !!$().querySelector('a'));
-        await mark('exists', [403, 'rate limit']); ok('and if GitHub refuses', buttons()[5].hidden && /gave no answer/.test(text()) && !buttons()[3].hidden);
+        await mark('exists', null); ok('the bookmark explains if GitHub is unreachable', buttons()[5].hidden && (app.quiet ? silent() : /gave no answer/.test(text())) && !buttons()[3].hidden && !!$().querySelector('a'));
+        await mark('exists', [403, 'rate limit']); ok('and if GitHub refuses', buttons()[5].hidden && (app.quiet ? silent() : /gave no answer/.test(text())) && !buttons()[3].hidden);
         await mark('exists', [200, NEW]); ok('the bookmark offers them', /found in your fork/.test(text()) && /Turn on/.test(buttons()[5].textContent) && !buttons()[5].hidden && made().length === 0 && !$().querySelector('a'));
         ok('asks GitHub only for the script', asks.join() === `https://api.github.com/repos/me/${app.fork}/contents/ci_scripts/ci_post_clone.sh?ref=main omit`);
         await click(5); ok('and turns them on', isOn() === 'main1');
-        await mark('exists', [200, '#!/bin/sh']); ok('the bookmark needs the new script too', buttons()[5].hidden && /older build script.*then check again/.test(text()));
+        await mark('exists', [200, '#!/bin/sh']); ok('the bookmark needs the new script too', (app.quiet ? silent() : buttons()[5].hidden && /older build script.*then check again/.test(text())));
         hub = [200, NEW]; await click(0); ok('and sees a synced fork', !buttons()[5].hidden && /found in your fork/.test(text()));
         await mark('ok', [200, NEW], 'dev'); await click(1); ok('a new setup from the bookmark has them on', isOn() === 'dev1' && asks.every(a => a.includes('ref=dev ')));
         await mark('ok', [200, '#!/bin/sh']); await click(1); ok('but not with an old script', /Done\./.test(text()) && !flow.start_conditions.scheduled_branch);
@@ -189,7 +192,7 @@ function page(mark, app) {
         tick('g2'); await save(); const w2 = flow2?.start_conditions.scheduled_branch;
         ok('dev goes only to the chosen group', to(flow2) === 'g2' && flow2.actions[0].archive_config.distribution_type === 'testFlightInternalOnly' && !flow2.locked && !flow2.post_actions.some(a => a.type === 'testFlight_external') && flow2.post_actions[0].deployment_config.archive_action_id === flow2.actions[0].id && flow2.actions[0].id !== flow.actions[0].id);
         ok('dev has its own weekly build', w2.source.patterns[0].pattern === 'dev' && w2.schedule.schedule.days.join() === 'sunday' && flow2.name === 'TestFlight dev' && flow2.start_conditions.manual.branch.branch.patterns[0].pattern === 'dev' && !flow2.start_conditions.manual.branch.branch.is_all_match);
-        ok('copies plain variables only', flow2.environment_variables.map(v => v.name).sort().join() === 'KEEP,LOOP_AUTO_UPDATE' && !flow2.environment_variables.some(v => v.id === 'k'));
+        ok('copies plain variables only', flow2.environment_variables.map(v => v.name).sort().join() === ['KEEP', SETTING].sort().join() && !flow2.environment_variables.some(v => v.id === 'k'));
         ok('main is not changed', JSON.stringify(flow) === first && !made().some(c => /workflows-v15\/p0/.test(c.p)) && /other workflow go to: Me, Family/.test(text()) && !/both/.test(text()));
         calls.length = 0; await click(3); ok('starts dev in its own workflow', made().length === 1 && made()[0].body.workflowID === 'p2' && made()[0].body.branchName === 'dev');
         await use('dev'); ok('check shows who gets dev', sees() && boxes().filter(e => e.checked).map(e => e.value).join() === 'g2' && /latest dev/.test(text()) && made().length === 0 && buttons()[4].hidden && buttons()[6].hidden && buttons()[7].hidden);
