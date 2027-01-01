@@ -22,7 +22,15 @@ details { border-top: 1px solid var(--line); padding: 16px 0; } summary { font-w
 <body>
 <h1>Build LoopFollow with Xcode Cloud</h1>
 <p>Set up everything LoopFollow needs from your iPhone, then let Apple build it and send it to TestFlight. You don't need a Mac.</p>
-<p><b>This works whether or not you have built LoopFollow before.</b> It adds only what your Apple account is missing. It doesn't cover LoopFollow_Second or LoopFollow_Third.</p>
+<p><b>This works whether or not you have built LoopFollow before.</b> It adds only what your Apple account is missing. To follow more people, there are also guides for <a href="../loopfollow-second/">LoopFollow_Second</a> and <a href="../loopfollow-third/">LoopFollow_Third</a>.</p>
+<div class="notice">
+<p><b>Is LoopFollow already in your TestFlight?</b> Then you have both accounts and your copy on GitHub, so you can skip steps 1 and 2:</p>
+<ol><li>Open your copy of LoopFollow on GitHub, tap <b>Sync fork</b>, then <b>Update branch</b>. If you build <b>dev</b>, choose that branch there first.</li>
+<li>Continue from <a href="#add">step 3</a>, and do all the steps after it. Step 4 adds only what your Apple account is missing.</li>
+<li>In step 5, the form finds the app you have, so it doesn't ask for a name, and the green button says <b>Set up Xcode Cloud</b>. If it says there is no LoopFollow app, stop: you are signed in to a different Apple Account or team from the one you build LoopFollow with.</li>
+<li>If you don't see <b>Add me to TestFlight</b>, you are already in the group and can go on to <b>Start a build</b>.</li></ol>
+<p>The new build updates the app you have.</p>
+</div>
 <p><b>If you already build LoopFollow with GitHub</b>, turn that build off when you finish here. In your fork, open <b>Actions</b>, choose the build, tap the <b>...</b> menu, and choose <b>Disable workflow</b>. If you build both ways, both could use the same build number, and TestFlight would refuse the second one.</p>
 <p><b>Use the Safari app for all of this.</b> If you opened this page inside another app, such as a chat or mail app, open it in Safari first.</p>
 <p><b>On a computer?</b> See <a href="#computer">Doing this on a computer</a> near the end of this page.</p>
