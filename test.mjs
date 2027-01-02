@@ -107,6 +107,8 @@ function page(mark, app) {
       ok('already set up offers a build', /already set up/.test(text()) && made().length === 0 && buttons()[1].hidden && !buttons()[3].hidden);
       ok('links to the script in the fork', $().querySelector('a')?.href === `https://github.com/me/${app.fork}/blob/main/ci_scripts/ci_post_clone.sh`);
       await click(3); ok('starts one build', made().length === 1 && made()[0].m === 'PUT' && /^\/products\/p9\/builds\/[0-9a-f-]{36}$/.test(made()[0].p) && made()[0].body.workflowID === 'p0' && made()[0].body.branchName === 'main' && /Build started/.test(text()) && buttons()[3].hidden);
+      await scenario('exists'); fill(); await click(0); counter = 20; await click(3); counter = 58;
+      ok('raises the build number before a build', made().length === 2 && /next_build_number=58$/.test(made()[0].p) && made()[1].p.includes('/builds/') && /raised to 58/.test(text()));
       const look = async g => { await scenario('exists'); tester = true; groups = g; fill(); await click(0); };
       await look([G('g1'), G('out', false, false), G('few', false)]); ok('check says the group is missing, changes nothing', /do not go to your TestFlight group/.test(text()) && made().length === 0 && !buttons()[4].hidden);
       await click(4); const { post_actions: [post, ...more], ...rest } = flow, { post_actions, ...was } = old();

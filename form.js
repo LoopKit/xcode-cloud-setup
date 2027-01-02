@@ -533,6 +533,7 @@
   });
   buildButton.onclick = () => run(async () => {
     const current = plan; reset(); if (!current?.ready) return;
+    await raiseNumber(current, log);
     await startBuild(current);
     log('Build started. {{buildTime}}', '#1a7f37');
     log('To follow it, close this form and choose Xcode Cloud in the menu at the top left.');
