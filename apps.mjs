@@ -26,9 +26,8 @@ export const apps = {
     otherApp: 'Do you use Trio? See <a href="trio/">Build Trio with Xcode Cloud</a>.',
   },
   trio: {
-    // Trio's build script gets AUTO_UPDATE in nightscout/Trio#1983. Until that is in dev, only people who have it in their fork see automatic updates.
-    // When it is, remove untilMerged, so the form also tells people to sync an older fork and the guide describes the updates.
-    updateVariable: 'AUTO_UPDATE', latestFrom: "nightscout/Trio's", untilMerged: ' || !canUpdate(ready)',
+    // Trio's build script got AUTO_UPDATE in nightscout/Trio#1983, on dev only. When main has a build script too, remove onlyDev and the notice.
+    updateVariable: 'AUTO_UPDATE', latestFrom: "nightscout/Trio's", onlyDev: true,
     folder: 'trio/', automatic: 'true', onlyPhones: 'false', firstTime: 'false', name: 'Trio', fork: 'Trio', upstream: 'nightscout/Trio',
     container: 'Trio.xcworkspace', scheme: 'Trio', minIOS: '17.6', bundle: 'org.nightscout.${team.wwdr_team_id}.trio',
     variables: '[]',
@@ -76,13 +75,13 @@ apps.follow = {
 for (const app of Object.values(apps)) {
   const isNew = app.page === 'page-new.html';
   app.mailNote = app.onlyPhones !== 'true' ? '' : `\n<p><b>Apple may email you that the build "has one or more issues"</b>, about Macs with Apple silicon and Apple Vision Pro. You can ignore that email: ${app.name} isn't made for those devices, and it works the same on your iPhone.</p>`;
-  app.updateVariable ||= 'LOOP_AUTO_UPDATE'; app.latestFrom ||= "LoopKit's"; app.untilMerged ||= ''; // LoopFollow needs its own when it gets automatic updates
-  app.later = app.automatic !== 'true' || app.untilMerged
+  app.updateVariable ||= 'LOOP_AUTO_UPDATE'; app.latestFrom ||= "LoopKit's"; // LoopFollow needs its own when it gets automatic updates
+  app.later = app.automatic !== 'true'
     ? (isNew ? '<p>Builds never start by themselves, and each one expires after 90 days. To build again, open your copy on GitHub and tap <b>Sync fork</b>, then run the shortcut in App Store Connect, tap <b>Check</b>, and tap <b>Start a build</b>.</p>'
       : '<p>To build again later, sync your fork, run the shortcut the same way, tap <b>Check</b>, then <b>Start a build</b>. Builds never start by themselves, and each one expires after 90 days, so build again before then.</p>')
     : `<p><b>Updates are automatic.</b> Apple builds the latest ${app.name} every Sunday and puts it in your TestFlight, so you don't have to sync your ${isNew ? 'copy on GitHub' : 'fork'}. Each build still expires after 90 days, so install a newer one before then. If Automatic Updates is on in TestFlight, they install by themselves.${isNew ? '' : ' <b>If you set this up before automatic updates existed</b>, sync your fork once, download the shortcut again, and run it. Tap <b>Check</b>, then <b>Turn on automatic updates</b>.'}</p>
-<p>To get a new version sooner, run the shortcut, tap <b>Check</b>, then <b>Start a build</b>. The same form can turn automatic updates off. If Apple emails you that a build failed, no new version was made, and the ${app.name} you have installed keeps working until it expires.</p>${isNew ? '' : `
-<p><b>Do you want main for some people and dev for others?</b> Each can have its own weekly build and its own TestFlight groups. First turn on automatic updates for one of them. Then sync the other branch of your fork, run the shortcut again, and choose that branch. Tap <b>Check</b>, then <b>Set up dev separately</b> (or <b>main</b>), and choose who gets it. To change who gets a branch later, run the shortcut for that branch and tap <b>Check</b>. A phone can have only one ${app.name}, so put each person in a group for one or the other.</p>${app.customize || ''}`}`;
+<p>To get a new version sooner, run the shortcut, tap <b>Check</b>, then <b>Start a build</b>. The same form can turn automatic updates off. If Apple emails you that a build failed, no new version was made, and the ${app.name} you have installed keeps working until it expires.</p>${isNew ? '' : `${app.onlyDev ? '' : `
+<p><b>Do you want main for some people and dev for others?</b> Each can have its own weekly build and its own TestFlight groups. First turn on automatic updates for one of them. Then sync the other branch of your fork, run the shortcut again, and choose that branch. Tap <b>Check</b>, then <b>Set up dev separately</b> (or <b>main</b>), and choose who gets it. To change who gets a branch later, run the shortcut for that branch and tap <b>Check</b>. A phone can have only one ${app.name}, so put each person in a group for one or the other.</p>`}${app.customize || ''}`}`;
 }
 export const fill = (text, app) => text.replace(/\{\{(\w+)\}\}/g, (_, key) => {
   if (app[key] === undefined) throw new Error('no value for ' + key);

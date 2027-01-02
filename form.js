@@ -436,7 +436,7 @@
       ready.automatic = await automatic(ready);
       if (isNew && !ready.automatic && canUpdate(ready)) { ready.automatic = await automatic(ready, true); log(shared(ready)); }
       if (ready.automatic) log(`Automatic updates: on. Every build uses {{latestFrom}} latest ${ready.automatic}, and one starts every Sunday.`);
-      else if (!['main', 'dev'].includes(ready.branch){{untilMerged}}) return;
+      else if (!['main', 'dev'].includes(ready.branch)) return;
       else if (!ready.hasScript) { log('Automatic updates: off. GitHub gave no answer about your fork, so they can\'t be turned on now. Check again later.'); return; }
       else if (!ready.script.includes(LATEST)) { log(`Automatic updates: off. Your fork has an older build script. Sync your fork, then ${given.script ? 'run the shortcut' : 'check'} again to turn them on.`); return; }
       else log(`Automatic updates: off. If you turn them on, Apple builds {{latestFrom}} latest ${ready.branch} every Sunday, and you don't have to sync your fork.`);
