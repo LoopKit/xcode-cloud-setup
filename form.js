@@ -170,6 +170,7 @@
 
   // Automatic updates are a weekly schedule, and a variable that makes every build of the workflow use {{latestFrom}} latest code.
   // Returns the branch they are on for, or ''. With `on`, turns them on for the plan's branch or off, and keeps the rest of the workflow.
+  // The schedule uses this browser's time zone if Apple lists it, so it is 3 AM where the person is. If not, it uses Apple's default.
   const LATEST = '{{updateVariable}}';
   async function automatic(ready, on) {
     const { base, branch } = ready, path = pathOf(ready), content = need((await api('GET', path))?.content, 'workflow');
@@ -178,7 +179,8 @@
     if (on === undefined) return now;
     if (weekly && !ours) throw new Error('this workflow already has a schedule that this form did not set up');
     if (on) {
-      const timezone = need((await api('GET', `${base}/configuration-options-v9`))?.default_timezone, 'time zone');
+      const options = await api('GET', `${base}/configuration-options-v9`), here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const timezone = options?.timezones?.find(z => z.id === here) || need(options?.default_timezone, 'time zone');
       starts.scheduled_branch = { source: only(branch), schedule: { frequency: 'weekly', schedule: { days: ['sunday'], hour: 3, minute: 0, timezone } } };
       others.push({ id: uuid(), name: LATEST, value: { plaintext: '1' } });
     }

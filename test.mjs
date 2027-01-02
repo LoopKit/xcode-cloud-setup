@@ -20,7 +20,7 @@ const bookmark = key => source(key).replaceAll('appstoreconnect.apple.com', 'loc
 // The same bookmark as on Apple's developer site: that host becomes this one instead.
 const onDeveloperSite = key => source(key).replace(/(["'`])developer\.apple\.com\1/g, '$1localhost$1');
 function page(mark, app) {
-  const calls = []; let mode = 'ok', failOnce = null, product = null, group = false, appMade = false, flow = {}, flow2 = null, tester = false, hub = null, asks = [], unlisted = 0, groups = null, counter = 58, mac = true, vision = true, refuse = false;
+  const calls = []; let mode = 'ok', failOnce = null, product = null, group = false, appMade = false, flow = {}, flow2 = null, tester = false, hub = null, asks = [], zones, unlisted = 0, groups = null, counter = 58, mac = true, vision = true, refuse = false;
   const T = '/ci/api/teams/t1', reply = (s, b) => new Response(b === undefined ? '' : JSON.stringify(b), { status: s });
   const real = window.fetch;
   // The page's own fetch hangs, as on Apple's page; the form must use the frame's.
@@ -64,7 +64,7 @@ function page(mark, app) {
     if (p === '/onboarding-preflight-v2') return reply(200, { issues: mode === 'issues' ? ['bad'] : [] });
     if (p === '/onboard-target') { product = {}; return reply(200, { onboard_result: { target_id: 'abc-0' } }); }
     if (p.endsWith('/repos-v2')) return reply(200, { primary_repos: [{ repo: { id: 'r1' } }] });
-    if (p === '/configuration-options-v9') return reply(200, { default_xcode_version: 'x', default_macos_version: 'm', default_timezone: { id: 'UTC' } });
+    if (p === '/configuration-options-v9') return reply(200, { default_xcode_version: 'x', default_macos_version: 'm', default_timezone: { id: 'UTC', name: 'Coordinated Universal Time' }, ...zones });
     if (/\/workflows-v15\/.*2$/.test(p)) { if (m === 'PUT') flow2 = body; return flow2 ? reply(200, m === 'PUT' ? undefined : { content: flow2 }) : reply(404); }
     if (m === 'GET' && p.includes('/workflows-v15/')) return mode === 'otherflow' ? reply(404) : reply(200, mode === 'halfway' && !flow.actions ? { content: { actions: [{ action_type: 'build' }] } } : { id: 'w', metadata: {}, content: flow });
     if (m === 'PUT' && p.includes('/workflows-v15/')) { flow = body; return reply(200); }
@@ -138,6 +138,9 @@ function page(mark, app) {
         await go('#!/bin/sh'); ok('needs the new build script', app.quiet ? silent() : buttons()[5].hidden && /older build script/.test(text()) && !buttons()[3].hidden);
         if (app.quiet) { await go(NEW); await click(5); window.SHORTCUT.script = '#!/bin/sh'; $().remove(); await open(); await click(0); ok('updates that are on can be turned off, whatever the script', /Turn off/.test(buttons()[5].textContent) && !buttons()[5].hidden); await click(5); ok('and are off', isOn0()); }
         await go(NEW, 'dev'); await click(5); ok('works for dev', flow.start_conditions.scheduled_branch.source.patterns[0].pattern === 'dev');
+        const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        zones = { timezones: [{ id: 'Mars/Olympus' }, { id: here, name: 'Here Time' }] }; await go(NEW); await click(5); ok('3 AM is in the time zone of this browser', JSON.stringify(flow.start_conditions.scheduled_branch.schedule.schedule.timezone) === JSON.stringify({ id: here, name: 'Here Time' }));
+        zones = { timezones: [{ id: 'Mars/Olympus' }] }; await go(NEW); await click(5); ok("or Apple's default, if Apple doesn't list it", flow.start_conditions.scheduled_branch.schedule.schedule.timezone.id === 'UTC'); zones = undefined;
         await go(NEW, 'mine'); ok('not offered for other branches', buttons()[5].hidden && !/Automatic updates/.test(text()));
         const fresh = async (script, b) => { window.SHORTCUT = { name: 'me', branch: b, script }; await scenario('ok'); tester = true; groups = [G('g1')]; await click(0); }, isOn = () => flow.start_conditions.scheduled_branch?.source.patterns[0].pattern + flow.environment_variables.filter(v => v.name === SETTING).length;
         await fresh(NEW, 'main'); ok('says a new setup will have them on', /Automatic updates will be on/.test(text()) && made().length === 0);
