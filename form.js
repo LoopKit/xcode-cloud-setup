@@ -428,18 +428,18 @@
     catch (error) { log(`Could not turn off Mac and Vision Pro (${error.message}). You can ignore this.`); }
   };
   const canUpdate = plan => AUTOMATIC && ['main', 'dev'].includes(plan.branch) && plan.hasScript && plan.script.includes(LATEST);
-  const shared = ready => ready.second ? `Each one is a new version for every phone in the groups that get ${ready.branch}. To choose when a phone installs it, turn off Automatic Updates for {{name}} in TestFlight on that phone.` : 'Each one is a new version for every phone that uses your TestFlight. To choose when each phone installs it, turn off Automatic Updates for {{name}} in TestFlight on that phone.';
+  const shared = ready => ready.second ? `Each one is a new version for every phone in the groups that get ${ready.branch}. To choose when a phone installs it, turn off Automatic Updates for {{name}} in TestFlight on that phone.{{scheduleNote}}` : 'Each one is a new version for every phone that uses your TestFlight. To choose when each phone installs it, turn off Automatic Updates for {{name}} in TestFlight on that phone.{{scheduleNote}}';
   // A new setup gets automatic updates. For one that exists, people choose.
   const offerAutomatic = async (ready, isNew) => {
     if (!AUTOMATIC) return;
     try {
       ready.automatic = await automatic(ready);
       if (isNew && !ready.automatic && canUpdate(ready)) { ready.automatic = await automatic(ready, true); log(shared(ready)); }
-      if (ready.automatic) log(`Automatic updates: on. Every build uses {{latestFrom}} latest ${ready.automatic}, and one starts every Sunday.`);
-      else if (!['main', 'dev'].includes(ready.branch)) return;
+      if (ready.automatic) log(`Automatic updates: on. Every build uses {{latestFrom}} latest ${ready.automatic}, and one starts {{often}}.`);
+      else if (!['main', 'dev'].includes(ready.branch){{notOnMain}}) return;
       else if (!ready.hasScript) { log('Automatic updates: off. GitHub gave no answer about your fork, so they can\'t be turned on now. Check again later.'); return; }
       else if (!ready.script.includes(LATEST)) { log(`Automatic updates: off. Your fork has an older build script. Sync your fork, then ${given.script ? 'run the shortcut' : 'check'} again to turn them on.`); return; }
-      else log(`Automatic updates: off. If you turn them on, Apple builds {{latestFrom}} latest ${ready.branch} every Sunday, and you don't have to sync your fork.`);
+      else log(`Automatic updates: off. If you turn them on, Apple builds {{latestFrom}} latest ${ready.branch} {{often}}, and you don't have to sync your fork.`);
       automaticButton.textContent = ready.automatic ? 'Turn off automatic updates' : 'Turn on automatic updates'; automaticButton.hidden = false;
     } catch (error) { log(`Could not ${isNew ? 'turn on' : 'look up'} automatic updates (${error.message}).${isNew ? ' Tap Check to try again.' : ''}`); }
   };
@@ -481,8 +481,8 @@
       if (!['main', 'dev'].includes(ready.branch) || !ready.automatic || ready.automatic === ready.branch) return;
       const has = sentTo(need((await api('GET', pathOf(ready)))?.content, 'workflow'));
       log(`If you start a ${ready.branch} build now, it goes to the same people as ${ready.automatic}: ${named(groups.filter(g => has.includes(g.id))) || 'nobody'}.`, '#b00020');
-      if (!canUpdate(ready)) { log(`${ready.branch} can have its own weekly build, for different people. To set that up, sync the ${ready.branch} branch of your fork, then run the shortcut again.`); return; }
-      log(`To give ${ready.branch} its own weekly build, for the people you choose, tap "Set up ${ready.branch} separately". Your ${ready.automatic} builds stay as they are.`);
+{{quietMain}}      if (!canUpdate(ready)) { log(`${ready.branch} can have its own {{rhythm}} build, for different people. To set that up, sync the ${ready.branch} branch of your fork, then run the shortcut again.`); return; }
+      log(`To give ${ready.branch} its own {{rhythm}} build, for the people you choose, tap "Set up ${ready.branch} separately". Your ${ready.automatic} builds stay as they are.`);
       separateButton.textContent = `Set up ${ready.branch} separately`; separateButton.hidden = false;
     } catch (error) { log(`Could not look up who gets which builds (${error.message}). Nothing was changed.`, '#b00020'); }
   };
@@ -505,7 +505,7 @@
     plan = await check({ team: teams[team.value], repo: repo.value.trim().replace(/^@?([\w.-]+)$/, '$1/{{fork}}'), branch: branch.value.trim(), lastBuild: last.value.trim(), appName: appName.value.trim(), company: company.value.trim() }, log, made);
     if (plan.ready) { log('Xcode Cloud is already set up.', '#1a7f37'); await offerBuild(plan); await offerAutomatic(plan); if (!plan.second) await offerOutside(plan); await offerSeparate(plan); return; }
     log('Everything needed is there. Nothing has been created yet.', '#1a7f37');
-    if (canUpdate(plan)) log(`Automatic updates will be on: Apple builds {{latestFrom}} latest ${plan.branch} every Sunday, without changing your fork. You can turn them off after setup.`);
+    if (canUpdate(plan)) log(`Automatic updates will be on: Apple builds {{latestFrom}} latest ${plan.branch} {{often}}, without changing your fork. You can turn them off after setup.`);
     if (!plan.newApp) try {
       const outside = await outsideGroups(await appID(plan.bundle));
       if (outside.length) log(`Builds will also go to your external testers (${named(outside)}). ${REVIEW} You can turn this off after setup.`);
@@ -542,7 +542,7 @@
     const current = plan; reset(); if (!current?.ready) return;
     if (!current.automatic) await raiseNumber(current, log);
     if (await automatic(current, !current.automatic)) {
-      log(`Automatic updates are on. Apple builds {{latestFrom}} latest ${current.branch} every Sunday. Builds you start by hand use it too.`, '#1a7f37');
+      log(`Automatic updates are on. Apple builds {{latestFrom}} latest ${current.branch} {{often}}. Builds you start by hand use it too.`, '#1a7f37');
       log(shared(current)); await offerOnlyPhones(current);
     } else log('Automatic updates are off. Builds now use your fork as it is, which may be older than the {{name}} you are running. Sync your fork before you start a build.', '#1a7f37');
     plan = current; buildButton.hidden = false;
@@ -568,7 +568,7 @@
     if (current.second) await chooseGroups(current, current.groups, chosen);
     else {
       await raiseNumber(current, log); await addSecond(current, current.groups, chosen); log(`Workflow: created for ${current.branch}`);
-      current.automatic = await automatic(current, true); log(`Automatic updates: on. Apple builds {{latestFrom}} latest ${current.branch} every Sunday.`); log(shared(current));
+      current.automatic = await automatic(current, true); log(`Automatic updates: on. Apple builds {{latestFrom}} latest ${current.branch} {{often}}.`); log(shared(current));
     }
     log(`New ${current.branch} builds go to: ${named(current.groups.filter(g => chosen.includes(g.id)))}.`, '#1a7f37');
     if (current.groups.some(g => g.outside && chosen.includes(g.id))) log(REVIEW);

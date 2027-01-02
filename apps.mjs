@@ -52,8 +52,16 @@ apps.new = {
   firstBefore: '<p><b>Before you start using Loop</b>, read <a href="https://loopkit.github.io/loopdocs/">LoopDocs</a>, and have another way to manage your diabetes ready.</p>',
 };
 // LoopFollow, for new and existing builders alike: only what is missing is added. Its build script is in loopandlearn/LoopFollow#898.
+// AUTO_UPDATE is in its dev since loopandlearn/LoopFollow#908. When main has it, remove notOnMain, quietMain and the first paragraph of later.
+// Its script lets the weekly schedule build once a month, on the Sunday that falls on the 8th to 14th. The other runs stop at once, as failed.
 apps.follow = {
-  folder: 'loopfollow/', automatic: 'false', onlyPhones: 'false', page: 'page-new.html', shortcut: 'Set Up New LoopFollow', firstTime: 'true', name: 'LoopFollow', fork: 'LoopFollow', upstream: 'loopandlearn/LoopFollow',
+  folder: 'loopfollow/', automatic: 'true', updateVariable: 'AUTO_UPDATE', latestFrom: "loopandlearn/LoopFollow's",
+  often: 'about once a month', rhythm: 'monthly', notOnMain: " || ready.branch === 'main' && !canUpdate(ready)", quietMain: "      if (ready.branch === 'main' && !canUpdate(ready)) return;\n",
+  scheduleNote: ' Apple starts a run every Sunday, but it stops at once unless a build is due. Those runs show as failed, and Apple may email you about them. You can ignore that.',
+  later: `<p><b>If you build main</b>, builds never start by themselves, and each one expires after 90 days. To build again, open your copy on GitHub and tap <b>Sync fork</b>, then run the shortcut in App Store Connect, tap <b>Check</b>, and tap <b>Start a build</b>.</p>
+<p><b>If you build dev, updates are automatic.</b> Apple builds the latest dev about once a month and puts it in your TestFlight, so you don't have to sync your copy on GitHub. Each build still expires after 90 days, so install a newer one before then. <b>If you set this up before automatic updates existed</b>, sync the <b>dev</b> branch of your copy once, download the shortcut again, and run it. Tap <b>Check</b>, then <b>Turn on automatic updates</b>. The same form can turn them off.</p>
+<p>Apple starts a run every Sunday, but it stops at once unless a build is due. Those runs show as failed, and Apple may email you about them. You can ignore that: the LoopFollow you have installed keeps working until it expires.</p>`,
+  onlyPhones: 'false', page: 'page-new.html', shortcut: 'Set Up New LoopFollow', firstTime: 'true', name: 'LoopFollow', fork: 'LoopFollow', upstream: 'loopandlearn/LoopFollow',
   container: 'LoopFollow.xcworkspace', scheme: 'LoopFollow', minIOS: '18.0', bundle: 'com.${team.wwdr_team_id}.LoopFollow', variables: '[]',
   noScript: 'Make sure the username and branch are right, and sync your fork.',
   buildTime: 'When it finishes, it appears in TestFlight.', pageBuildTime: 'When the build finishes, LoopFollow appears there.',
@@ -75,8 +83,8 @@ apps.follow = {
 for (const app of Object.values(apps)) {
   const isNew = app.page === 'page-new.html';
   app.mailNote = app.onlyPhones !== 'true' ? '' : `\n<p><b>Apple may email you that the build "has one or more issues"</b>, about Macs with Apple silicon and Apple Vision Pro. You can ignore that email: ${app.name} isn't made for those devices, and it works the same on your iPhone.</p>`;
-  app.updateVariable ||= 'LOOP_AUTO_UPDATE'; app.latestFrom ||= "LoopKit's"; // LoopFollow needs its own when it gets automatic updates
-  app.later = app.automatic !== 'true'
+  app.updateVariable ||= 'LOOP_AUTO_UPDATE'; app.latestFrom ||= "LoopKit's"; app.often ||= 'every Sunday'; app.rhythm ||= 'weekly'; app.notOnMain ||= ''; app.quietMain ||= ''; app.scheduleNote ||= '';
+  app.later ||= app.automatic !== 'true'
     ? (isNew ? '<p>Builds never start by themselves, and each one expires after 90 days. To build again, open your copy on GitHub and tap <b>Sync fork</b>, then run the shortcut in App Store Connect, tap <b>Check</b>, and tap <b>Start a build</b>.</p>'
       : '<p>To build again later, sync your fork, run the shortcut the same way, tap <b>Check</b>, then <b>Start a build</b>. Builds never start by themselves, and each one expires after 90 days, so build again before then.</p>')
     : `<p><b>Updates are automatic.</b> Apple builds the latest ${app.name} every Sunday and puts it in your TestFlight, so you don't have to sync your ${isNew ? 'copy on GitHub' : 'fork'}. Each build still expires after 90 days, so install a newer one before then. If Automatic Updates is on in TestFlight, they install by themselves.${isNew ? '' : ' <b>If you set this up before automatic updates existed</b>, sync your fork once, download the shortcut again, and run it. Tap <b>Check</b>, then <b>Turn on automatic updates</b>.'}</p>
